@@ -144,7 +144,9 @@ Secrets (access keys, tokens, private keys) are redacted and never restored.
 ### Failing closed
 
 `Pseudonymizer.guard()` refuses to release text that still contains any value
-it has replaced before, or any configured term. It only knows what it knows:
+it has replaced before (in this session, or recorded in the vault by an
+earlier one for addresses, account ids, domains and terms), or any configured term. It compares whole values, not their
+parts: a short host name or a user name written on its own is not caught. It only knows what it knows:
 a name nobody listed and no detector found passes through. That gap is what
 the `hybrid` and `split` arms use the second model for.
 

@@ -347,6 +347,49 @@ class RangeLimitTests(unittest.TestCase):
         self.assertGreater(moved, 0)
 
 
+class ThirdReviewTests(unittest.TestCase):
+    """Silent failures found by a reader who tried new ways to break the round trip."""
+
+    def test_a_sent_host_written_with_a_wider_prefix_still_comes_back_as_itself(self):
+        for attempt in range(60):
+            pseudo = Pseudonymizer(Project(key=bytes([attempt + 3]) * 32))
+            vpc, host = pseudo.pseudonymize("vpc 10.42.16.0/20 host 10.42.17.5").split()[1::2]
+            self.assertEqual(pseudo.restore(f"{host}/18"), "10.42.17.5/18")
+
+    def test_an_address_followed_by_a_path_is_still_replaced(self):
+        for text in ("GET http://10.42.17.5/2024/report.pdf", "see http://10.42.17.5/404.html",
+                     "log 10.42.17.5/2026-11-30", "bad prefix 10.42.17.5/33"):
+            with self.subTest(text=text):
+                pseudo = pseudonymizer()
+                out = pseudo.pseudonymize(text)
+                self.assertNotIn("10.42.17.5", out)
+                self.assertEqual(pseudo.restore(out), text)
+
+    def test_a_term_followed_by_a_digit_comes_back(self):
+        pseudo = pseudonymizer()
+        text = "bucket ztv2-prod-logs tag ZTV01 Zentrovia2024"
+        out = pseudo.pseudonymize(text)
+        self.assertNotIn("ztv", out.lower())
+        self.assertEqual(pseudo.restore(out), text)
+
+    def test_the_guard_knows_what_an_earlier_session_replaced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "vault.json"
+            first = pseudonymizer(Vault(path))
+            first.pseudonymize("host 10.42.17.5 account id 482915073366")
+            first.vault.save()
+            second = pseudonymizer(Vault(path))
+            self.assertEqual(second.leaks("check 10.42.17.5 in 482915073366"), ["10.42.17.5", "482915073366"])
+
+    def test_the_shared_address_space_block_warns_and_a_loopback_netmask_does_not(self):
+        pseudo = pseudonymizer()
+        pseudo.pseudonymize("cgnat 100.64.0.0/10 host 100.64.3.7")
+        self.assertTrue(any("100.64.0.0/10 is a whole private block" in w for w in pseudo.warnings))
+        quiet = pseudonymizer()
+        quiet.pseudonymize("lo 127.0.0.1 mask 255.255.255.0")
+        self.assertEqual(quiet.warnings, [])
+
+
 class DetectionEdgeTests(unittest.TestCase):
     def test_a_named_secret_is_redacted_and_its_name_is_kept(self):
         out = pseudonymizer().pseudonymize('db password=Sup3rS3cret! api_key: "abc123xyz" token')

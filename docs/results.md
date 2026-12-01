@@ -1,6 +1,6 @@
 # Results
 
-Three full runs on 2026-12-01, and a fourth of one arrangement only. The
+Three full runs on 2026-12-01, and two more of one arrangement only. The
 files are in [`results/`](../results/) as they were written, with every text sent to each model, every reply and every
 restored answer. The third run is the one reported; the first two are kept
 because what went wrong in them is part of the result. In the tables,
@@ -222,11 +222,24 @@ run's 24 of 24 again said nothing about what it found:
 - The guard treated a range that the key happened to leave in place as
   harmless. It no longer does, and the caller is warned.
 
-Each has a test in `RangeLimitTests`. Only the `local` arrangement was run
-again with a model after these changes
-([run file](../results/run-2026-12-01-1356.json), 24 of 24); the other four
-arrangements were last run with the code of the third run, and the changes
-do not touch what the second model does.
+Each has a test in `RangeLimitTests`.
+
+A third cold read, asked for new ways to break it, found two more silent
+failures: a host that had been sent came back as a different address when
+the model wrote it with a prefix wider than its range, and an address
+followed by a path (`http://10.42.17.5/2024/report.pdf`) was not replaced at
+all. Both were one-line faults and are fixed, with tests in
+`ThirdReviewTests`. The same read could not break arithmetic inside a range
+that was sent, over 200 keys, and its remaining findings are now listed as
+limits in the README.
+
+Only the `local` arrangement was run again with a model after these changes,
+twice ([after the second read](../results/run-2026-12-01-1356.json),
+[after the third](../results/run-2026-12-01-1412.json); 24 of 24 both times).
+The other four arrangements were last run with the code of the third run.
+The later changes do not touch what the second model does, but they do touch
+the local step of `split` and `hybrid`, which has not been re-run with a
+model.
 
 All of these changes were made after seeing results or reviews, which is the
 usual way to fool oneself. The run files are kept so the sequence can be

@@ -29,7 +29,7 @@ from pathlib import Path
 
 from .ipmap import IPv4Mapper
 
-IPV4 = r"(?<![\d.vV])(?<!ersion )(?<!ERSION )(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:/(?:3[0-2]|[12]?\d))?(?!\d|\.\d|/\d)"
+IPV4 = r"(?<![\d.vV])(?<!ersion )(?<!ERSION )(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:/(?:3[0-2]|[12]?\d)(?!\d|\.\d|/\d))?(?!\d|\.\d)"
 EMAIL = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
 AWS_ACCOUNT_IN_ARN = r"(?<=:)\d{12}(?=:)"
 AWS_ACCOUNT_LABELLED = r"(?i)(account(?:[ _-]?id)?s?[\"':=\[ ]{1,5})(\d{12})(?!\d)"
@@ -275,7 +275,7 @@ class Pseudonymizer:
             if self.ips.is_fixed_block(net):
                 # A whole private block (10.0.0.0/8 and the like) or a range that is never changed
                 # cannot be relocated. Addresses inside it are still hidden, so it is not a block.
-                if net.is_private:
+                if self.ips.is_whole_private_block(net):
                     self._warn(f"{net} is a whole private block and cannot be moved. Addresses inside it are "
                                "still replaced, but anything a model computes relative to the whole block "
                                "(its broadcast address, its subnets) will not translate back consistently.")
@@ -308,8 +308,9 @@ class Pseudonymizer:
                 source, target = target, source
             if not int(source.network_address) <= address <= int(source.broadcast_address):
                 continue
-            if "/" in token and interface.network.prefixlen < source.prefixlen:
-                break  # wider than the block it starts in: a summary route, handled by the function
+            if ("/" in token and interface.network.prefixlen < source.prefixlen
+                    and interface.ip == interface.network.network_address):
+                break  # a network wider than the block it starts in: a summary route, handled by the function
             moved = ipaddress.IPv4Address(int(target.network_address) + address - int(source.network_address))
             return f"{moved}/{interface.network.prefixlen}" if "/" in token else str(moved)
         return self.ips.map_token(token) if forward else self.ips.unmap_token(token)
@@ -368,6 +369,10 @@ class Pseudonymizer:
         """Known originals that still appear in `text`."""
         canaries = (set(self.seen) | set(self.project.terms) | set(self.project.detected_terms)
                     | set(self.project.internal_domains) | set(extra_canaries or []))
+        for kind in ("account", "single", "block", "domain", "term"):  # replaced in an earlier session
+            for original, pseudonym in self.vault.kinds.get(kind, {}).items():
+                if original != pseudonym:
+                    canaries.add(original)
         lowered = text.lower()
         return sorted(c for c in canaries if c and c.lower() in lowered and not self._harmless(c))
 
@@ -393,6 +398,15 @@ class Pseudonymizer:
             table = self.vault.kinds.get(kind, {})
             for original, pseudo in sorted(table.items(), key=lambda item: len(item[1]), reverse=True):
                 text = re.sub(rf"(?i)(?<![a-z]){re.escape(pseudo)}(?![a-z])", lambda _m, o=original: o, text)
-        for original, pseudo in sorted(self.vault.kinds.get("term", {}).items(), key=lambda item: len(item[1]), reverse=True):
-            text = re.sub(rf"(?i){re.escape(pseudo)}(?!\d)", lambda m, o=original: _restore_case(m.group(0), o), text)
+        terms = {pseudo.lower(): original for original, pseudo in self.vault.kinds.get("term", {}).items()}
+
+        def term(match: re.Match) -> str:
+            label, digits = match.group(1), match.group(2)
+            for cut in range(len(digits), 0, -1):  # the longest number that is a known pseudonym
+                original = terms.get(label.lower() + digits[:cut])
+                if original:
+                    return _restore_case(label, original) + digits[cut:]
+            return match.group(0)
+
+        text = re.sub(r"(?i)(company|entity)(\d+)", term, text)
         return re.sub(IPV4, lambda m: self._restore_ip(m.group(0)), text)

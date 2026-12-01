@@ -10,7 +10,7 @@ The construction is the one introduced by Crypto-PAn (Xu, Fan, Ammar and Moon,
 pseudo-random function of the bits before it. Here the function is HMAC-SHA256
 under a project key, because the Python standard library has no block cipher.
 
-Two additions make the result usable as network data:
+Three additions make the result usable as network data:
 
 * **Special-purpose blocks keep their meaning.** Private ranges (RFC 1918,
   CGNAT) are permuted inside themselves: a 10.x address stays a 10.x address.
@@ -21,9 +21,9 @@ Two additions make the result usable as network data:
   its prefix length map consistently.
 * **Public stays public.** The bits that lead towards a special block are
   never flipped, so no public address can land in a private or reserved
-  block, and the mapping remains a bijection. The cost is stated in the
-  README: a public address keeps the leading bits it shares with the nearest
-  special block.
+  block, and the mapping remains a bijection. The cost is stated in
+  docs/design.md: a public address keeps the leading bits it shares with the
+  nearest special block.
 
 The mapping is a function of the key, not a table. Anything a model derives
 from mapped data (a new subnet, a summary route) can be mapped back, even
@@ -107,6 +107,11 @@ class IPv4Mapper:
     def is_untouched(self, token: str) -> bool:
         """True for values that are never changed by design: loopback, netmasks, documentation ranges."""
         return self._is_untouched(int(ipaddress.ip_interface(token).ip))
+
+    @staticmethod
+    def is_whole_private_block(net: ipaddress.IPv4Network) -> bool:
+        """True for 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, or anything containing one."""
+        return any(net.supernet_of(block) for block in _nets(PERMUTED_INSIDE))
 
     def is_fixed_block(self, net: ipaddress.IPv4Network) -> bool:
         """True for a range that can never move: a whole special block, or anything containing one."""

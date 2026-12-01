@@ -61,7 +61,9 @@ Why it is the right tool for this job:
 - **What makes it safe is where the secret is.** With the local code alone,
   the originals, the key and the table of names never leave your machine.
   What leaves is the stand-ins, and whoever sees them, in a provider's logs
-  or after a breach, cannot reverse them without the key. (The arrangements
+  or after a breach, cannot reverse them without the key, beyond guessing
+  among the few positions a small private range can take (see
+  [Scope](#scope)). (The arrangements
   that bring in a second model do send it part of the real data; that is
   what the experiment measures.)
 - **It is a recognised safeguard, not an invention.** The GDPR, which deals
@@ -70,7 +72,10 @@ Why it is the right tool for this job:
   data that "can no longer be attributed" to its subject "without the use of
   additional information", provided that information "is kept separately"
   (Art. 4(5)). Most infrastructure data is not personal data, but the
-  idea carries over unchanged.
+  idea carries over unchanged. Where the text names people (e-mail
+  addresses, user names), the pseudonymized text is still personal data
+  under the GDPR for whoever holds the key, and sending it to a provider is
+  still processing.
 
 What "safe" does not mean here is listed under
 [What this does not protect against](#what-this-does-not-protect-against):
@@ -169,7 +174,8 @@ usefulness. Read the exposure columns:
   not remove it.** That model saw all of it.
 - **Split knowledge** (no single outside party is meant to hold both the
   owner and the layout) **works at this scale, with a caveat.** The second model
-  transformed the ranges correctly every time (same sizes, same nesting)
+  kept the structure of the ranges in every case that has more than one
+  range (same sizes, same nesting; four of the eight tasks)
   without being given the names the code knew, and the worker saw neither the
   owner nor the layout. But the second model also saw the 5 names the local
   list missed, next to the real ranges. The split is as good as that list.
@@ -180,16 +186,16 @@ usefulness. Read the exposure columns:
 
 What the table does not say: eight easy tasks written by the author, one call
 to the second model per case, nobody trying to re-identify anything. A perfect
-score also hid a real defect for one whole run. That story, the three run
-files and the limits of the experiment are in
+score also hid a real defect for one whole run. That story, the run files
+and the limits of the experiment are in
 [docs/results.md](docs/results.md).
 
 ## How it works, in short
 
 - **A range moves as a whole.** Where it sits is changed by a keyed function
   that keeps the relations between ranges: two ranges that shared their first
-  *k* bits still share exactly *k* bits. The construction is the one of
-  Crypto-PAn (2002), a prefix-preserving permutation, with adjustments so that
+  *k* bits still share exactly *k* bits. It is the Crypto-PAn construction
+  (2002), a prefix-preserving permutation, with adjustments so that
   private stays private, public stays public, and special values (loopback,
   netmasks, documentation ranges) are left alone.
 - **Inside a range, addresses keep their offset.** That is what makes the
@@ -201,7 +207,8 @@ files and the limits of the experiment are in
   words in host names are kept.
 - **Secrets** that match five patterns are redacted and never restored.
 - **A guard** refuses to release text that still contains a value it has
-  already replaced or was told to hide.
+  already replaced or was told to hide. It compares whole values: a full
+  host name, a full e-mail address, an address, an account id, a term.
 - **Translating back**: inside a range that was sent, by offset; a block wider
   than anything sent, through the inverse of the function.
 
@@ -228,6 +235,9 @@ confirmed, are in [docs/state-of-the-art.md](docs/state-of-the-art.md).
   inside each range.
 - **One known pair unravels neighbours.** Whoever learns one real address and
   its stand-in learns where that whole range went.
+- **A public address keeps part of itself.** Its last octet, and the leading
+  bits it shares with the nearest reserved block: a `52.x` address stays
+  somewhere in `32.x` to `63.x`.
 - **Context identifies.** Sector, country, size, the story of an incident.
 - **The question itself reveals intent.**
 - **What nobody detected leaves in clear.** The guard only knows what it has
@@ -242,8 +252,17 @@ confirmed, are in [docs/state-of-the-art.md](docs/state-of-the-art.md).
 - IPv4 only. Text is treated as text: there is no parser for device
   configurations, Terraform or YAML.
 - **Not detected**: IPv6 and MAC addresses, phone numbers, e-mail addresses
-  outside the listed domains, people, Azure and GCP identifiers, and any name
-  not given with `--term`.
+  outside the listed domains, people, Azure and GCP identifiers, any name
+  not given with `--term`, addresses written with hyphens
+  (`ip-10-42-17-5.internal`) or glued to a `v`, and an account id that is
+  neither inside an ARN nor labelled as one.
+- **Parts of a value are not tracked.** If `pay-api-prod-03.eu.ztv.internal`
+  is replaced and the short name `pay-api-prod-03` appears on its own
+  elsewhere, the short name goes out and the guard does not notice. The same
+  holds for a user name written without its e-mail domain.
+- **Letter case is not always restored exactly**: host names and e-mail
+  addresses can come back in lower case, and a term comes back as it was
+  configured.
 - **Secrets** are found by five patterns: AWS access keys, GitHub tokens, PEM
   private keys, bearer tokens, and assignments whose name says the value is a
   secret (`password=`, `api_key:`). Any other secret goes out in clear.
@@ -254,6 +273,10 @@ confirmed, are in [docs/state-of-the-art.md](docs/state-of-the-art.md).
   followed by a dotted netmask. An address with no range around it in the
   text is still hidden and keeps its relations by shared prefix, but its
   broadcast address, first host or neighbours do not translate back.
+- **A summary block translates back; addresses computed relative to it do
+  not.** Its first address, its broadcast address or its usable range are
+  translated by whichever sent range they fall in, or bit by bit, and can
+  come back wrong.
 - **Order and adjacency between separate ranges are not kept.** Two
   neighbouring /20s need not be neighbours after the swap; "the next free
   block" is not a question to ask.
@@ -265,7 +288,9 @@ confirmed, are in [docs/state-of-the-art.md](docs/state-of-the-art.md).
 - **A private range has few places to go.** It can only move inside its own
   private block: a /16 in `172.16.0.0/12` has 16 positions, a /17 in
   `192.168.0.0/16` has two, and about half the keys leave that /17 where it
-  is. The code warns when a range did not move.
+  is. The code warns when a range did not move. With several ranges in a
+  small block, one range's stand-in can be another's real value; the guard
+  then refuses the text.
 - All ranges of a conversation have to be sent widest first, and before any
   address inside them, or all together. The code refuses otherwise.
 - Ranges that are not CIDR blocks (`10.0.0.5-10.0.0.20`) are handled address
@@ -276,7 +301,7 @@ More in [docs/design.md](docs/design.md#scope-of-the-proof-of-concept).
 ## Check it yourself
 
 ```bash
-python -m unittest discover -s tests -v     # 62 tests, a few seconds, no model, no network
+python -m unittest discover -s tests -v     # 67 tests, a few seconds, no model, no network
 ```
 
 They include: prefix preservation and reversibility on 5,000 random addresses,
