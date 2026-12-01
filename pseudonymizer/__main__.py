@@ -45,10 +45,13 @@ def main() -> int:
     out = pseudo.guard(pseudo.pseudonymize(text))
     print("--- original (stays on this machine)\n" + text.rstrip())
     print("\n--- what would be sent\n" + out.rstrip())
+    for warning in pseudo.warnings:
+        print("WARNING: " + warning)
 
-    ranges = [t for t in re.findall(IPV4, out)
-              if "/" in t and ipaddress.ip_interface(t).network.prefixlen < 31
-              and str(ipaddress.ip_interface(t).network) == t]  # a network, not an interface address
+    # Show the round trip of a derived value on the first range in the text that was relocated.
+    moved = [placeholder for original, placeholder in pseudo.vault.kinds.get("block", {}).items()
+             if placeholder != original and ipaddress.ip_network(placeholder).prefixlen < 31 and placeholder in out]
+    ranges = sorted(moved, key=out.index)
     for sent in ranges[:1]:
         net = ipaddress.ip_interface(sent).network
         halves = [str(n) for n in net.subnets(prefixlen_diff=1)]

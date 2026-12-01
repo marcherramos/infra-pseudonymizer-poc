@@ -10,6 +10,11 @@ account id stays twelve digits. The model does the work on the stand-ins and
 the answer is translated back, including values the model computed and was
 never sent.
 
+Why it matters: what you paste into a cloud model can end up in someone else's
+logs, and an address plan with the names of your systems on it is a map for
+whoever reads them. The stand-ins are also called placeholders or pseudonyms
+in the code and the documents.
+
 Status: proof of concept. The code is tested and a small experiment was run
 with two real models. It is not a product and nobody has tried to break it
 ([what was measured](#what-was-measured)).
@@ -26,8 +31,8 @@ longer tell you whether `10.42.16.0/20` overlaps `10.42.24.0/22`.
 |---|---|
 | Send the real ranges, names and account ids | Send stand-ins; the originals and the key stay on your machine |
 | Or redact, and the model cannot do network arithmetic | Stand-ins keep sizes, nesting and overlap, so subnetting and rule evaluation still work |
-| A lookup table translates back only what was in it | Ranges are relocated by a function that can be reversed, so a subnet or a wider summary block the model computed translates back too |
-| One outside party sees everything | Five arrangements were measured for who sees what, including one where the party that sees the real ranges is not told whose they are |
+| A table of replacements translates back only what was in it | Ranges are relocated by a function that can be reversed, so a subnet or a wider summary block the model computed translates back too |
+| One outside party sees everything | Five arrangements were measured for who sees what, including one where the party that sees the real ranges is not given the names the local list knows (it still saw the five the list missed) |
 
 ## What "pseudonymizer" means
 
@@ -111,8 +116,11 @@ What to look for:
   VPC, in the same /16.
 - The two halves the model computed were never sent, and they come back as
   the two halves of the real VPC, in the same order.
-- Private addresses stayed private, the public NAT address stayed public, and
-  the netmask was not touched.
+- Private addresses stayed private and the public NAT address stayed public.
+  The netmask is a value, not a location, so it is left as it is.
+- The database address has no range around it in this text. It is still
+  hidden and still in the right /16, but only arithmetic inside a range that
+  was sent translates back exactly (see [Scope](#scope)).
 - `api-prod-03.eu` and `db01` survived, because they say what the machine does
   and not whose it is. The part that named the product did not.
 - The access key is gone and will not come back.
@@ -159,7 +167,8 @@ usefulness. Read the exposure columns:
   off the list of known terms.
 - **Letting a second model rewrite everything moves the disclosure, it does
   not remove it.** That model saw all of it.
-- **Split knowledge works at this scale, with a caveat.** The second model
+- **Split knowledge** (no single outside party is meant to hold both the
+  owner and the layout) **works at this scale, with a caveat.** The second model
   transformed the ranges correctly every time (same sizes, same nesting)
   without being given the names the code knew, and the worker saw neither the
   owner nor the layout. But the second model also saw the 5 names the local
@@ -201,8 +210,9 @@ The key and the vault never leave the machine. See [docs/design.md](docs/design.
 ## What is new here, and what is not
 
 Not new: prefix-preserving anonymization of network data is twenty years old,
-and tools such as `netconan` apply it to device configurations. Pseudonymizing
-prompts for a language model is common for personal data.
+and tools such as `netconan` apply it to device configurations, and can undo
+it for addresses. Pseudonymizing prompts for a language model is common for
+personal data.
 
 What a search of the literature and of existing tools did not find, and this
 proof of concept puts together: pseudonymization for a model, that preserves
@@ -240,22 +250,41 @@ confirmed, are in [docs/state-of-the-art.md](docs/state-of-the-art.md).
 - Every dotted quad is treated as an address, well-known resolvers such as
   `8.8.8.8` included, and an address the model brings from its own knowledge
   is translated "back" as well, wrongly.
-- All ranges of a conversation have to be sent widest first, or together.
-- Ranges that are not CIDR blocks are handled address by address.
+- **Exact arithmetic needs a range.** A range is a CIDR block, or an address
+  followed by a dotted netmask. An address with no range around it in the
+  text is still hidden and keeps its relations by shared prefix, but its
+  broadcast address, first host or neighbours do not translate back.
+- **Order and adjacency between separate ranges are not kept.** Two
+  neighbouring /20s need not be neighbours after the swap; "the next free
+  block" is not a question to ask.
+- **A whole private block cannot move.** `10.0.0.0/8`, `172.16.0.0/12`,
+  `192.168.0.0/16` and `100.64.0.0/10` are sent as they are. Addresses inside
+  them are still replaced, but what a model computes relative to the whole
+  block does not translate back consistently. The code warns when this
+  happens.
+- **A private range has few places to go.** It can only move inside its own
+  private block: a /16 in `172.16.0.0/12` has 16 positions, a /17 in
+  `192.168.0.0/16` has two, and about half the keys leave that /17 where it
+  is. The code warns when a range did not move.
+- All ranges of a conversation have to be sent widest first, and before any
+  address inside them, or all together. The code refuses otherwise.
+- Ranges that are not CIDR blocks (`10.0.0.5-10.0.0.20`) are handled address
+  by address.
 
 More in [docs/design.md](docs/design.md#scope-of-the-proof-of-concept).
 
 ## Check it yourself
 
 ```bash
-python -m unittest discover -s tests -v     # 54 tests, a few seconds, no model, no network
+python -m unittest discover -s tests -v     # 62 tests, a few seconds, no model, no network
 ```
 
 They include: prefix preservation and reversibility on 5,000 random addresses,
 containment and overlap between ranges, private and public staying what they
 were, exact round trips of text, hosts and derived subnets translating back
-consistently, summary routes, the split arrangement end to end, and the
-experiment's own ground truth. The experiment itself needs two model clients;
+consistently, summary routes, the limits listed under Scope (each one either
+works or is refused or warned about), the split arrangement end to end, and
+the right answers the experiment compares against. The experiment itself needs two model clients;
 see [docs/results.md](docs/results.md#reproducing).
 
 ## Repository
@@ -265,7 +294,7 @@ pseudonymizer/   ipmap.py (the keyed function), core.py (ranges, names, vault, g
                  table.py (restoring from a table returned by another party), __main__.py (the demo)
 experiment/      cases.py (tasks and ground truth), run.py (the five arrangements), report.py, models.py
 tests/           unit tests; no model is called
-results/         the three run files, as written
+results/         the run files, as written
 docs/            design, results, state of the art
 ```
 

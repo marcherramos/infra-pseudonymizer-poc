@@ -1,9 +1,11 @@
 # Results
 
-Three runs on 2026-12-01. The three files are in [`results/`](../results/) as
-they were written, with every text sent to each model, every reply and every
-restored answer. The third run is the current code; the first two are kept
-because what went wrong in them is part of the result.
+Three full runs on 2026-12-01, and a fourth of one arrangement only. The
+files are in [`results/`](../results/) as they were written, with every text sent to each model, every reply and every
+restored answer. The third run is the one reported; the first two are kept
+because what went wrong in them is part of the result. In the tables,
+"structure" means the real private addresses and ranges (the README calls
+them "real ranges").
 
 The short version:
 
@@ -205,8 +207,29 @@ whole and addresses keep their offset inside it. The eighth task
 (`host-placement`) was added to exercise the case, and `ConsistencyTests`
 covers it without a model.
 
-Both sets of changes were made after seeing results, which is the usual way
-to fool oneself. The earlier run files are kept so the sequence can be
+### After the third run: trying to break it
+
+A second cold read was asked to break the round trip with code. The third
+run's 24 of 24 again said nothing about what it found:
+
+- A whole private block named in the text (`192.168.0.0/16`) could not be
+  relocated, and what a model computed relative to it came back wrong, with
+  no warning. It now warns; the limit itself cannot be removed.
+- A host sent on its own, before the range that contains it, got two
+  different stand-ins. It is now refused.
+- A network written as an address and a dotted netmask was not recognised as
+  a range. It is now.
+- The guard treated a range that the key happened to leave in place as
+  harmless. It no longer does, and the caller is warned.
+
+Each has a test in `RangeLimitTests`. Only the `local` arrangement was run
+again with a model after these changes
+([run file](../results/run-2026-12-01-1356.json), 24 of 24); the other four
+arrangements were last run with the code of the third run, and the changes
+do not touch what the second model does.
+
+All of these changes were made after seeing results or reviews, which is the
+usual way to fool oneself. The run files are kept so the sequence can be
 checked.
 
 ## What this does not show
@@ -218,8 +241,8 @@ checked.
 - **One call to the second model per case and run.** That it kept the
   structure in every case of three runs says it can; it does not say how
   often it fails.
-- **Three worker calls per case and arrangement, one worker model.** No
-  variance worth reporting.
+- **Three worker calls per case and arrangement, one requested worker
+  model.** No variance worth reporting.
 - **The canaries are a list.** A value that identifies the organisation and
   is not on the list is invisible to the measurement. Recall on real data
   needs data labelled by someone other than the author.

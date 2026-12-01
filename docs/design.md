@@ -51,8 +51,9 @@ of random addresses:
 - Two addresses sharing their first *k* bits map to two addresses sharing
   their first *k* bits, and no more. Prefix lengths, containment and overlap
   between ranges are therefore preserved exactly.
-- It is a bijection, and the inverse is computed from the key. There is no
-  table of addresses to keep.
+- It is a bijection, and the inverse is computed from the key. No table of
+  individual addresses is needed to reverse it; the only thing remembered is
+  which ranges were sent (see below).
 
 Four adjustments make the output usable as network data:
 
@@ -88,13 +89,31 @@ host that was sent to a subnet the model derived. An independent read of the
 repository found the inconsistency; the eighth task (`host-placement`) and
 `ConsistencyTests` exist because of it.
 
-Two limits of the block rule:
+Limits of the block rule, all found by trying to break it:
 
-- All the ranges of one conversation have to be known before the first is
-  sent, or at least the widest first. If a /22 has been sent and the /20
+- **Ranges first.** All the ranges of one conversation have to be known
+  before the first is sent, or at least the widest first, and before any
+  address inside them. If a /22, or a single host, has been sent and the /20
   around it arrives later, the code refuses instead of laying it out wrongly.
-- An address that is in no range that was sent goes through the function
-  bit by bit, keeping only its last octet.
+- **No range, no exact arithmetic.** An address that is in no range that was
+  sent goes through the function bit by bit, keeping only its last octet. The
+  subnet a model derives around it comes back right; its broadcast address
+  or its neighbour does not. A network written as an address plus a dotted
+  netmask counts as a range.
+- **Whole private blocks do not move.** `10.0.0.0/8`, `172.16.0.0/12`,
+  `192.168.0.0/16` and `100.64.0.0/10` map to themselves by construction. If
+  one were made a block, every address inside it would keep its real value,
+  so it is not: addresses inside are still shuffled, and what a model
+  computes relative to the whole block does not translate back
+  consistently. There is no way to have both; the code warns.
+- **Small spaces.** A range can only move inside its private block. A /16 in
+  `172.16.0.0/12` has 16 possible positions and a /17 in `192.168.0.0/16`
+  has two, so about half the keys leave that /17 in place. The code warns
+  when a range did not move, and still treats it as a block so that the
+  round trip stays consistent.
+- **Order and adjacency between separate ranges are not preserved.** Only
+  relations by shared prefix are. Two neighbouring /20s need not be
+  neighbours afterwards.
 
 ### Translating the answer back
 
@@ -115,8 +134,10 @@ valid format, so they get table-backed pseudonyms: `company1`,
 `corp1.example`, `user-bmwt`, a 12-digit number for an account id. Host names
 are handled label by label: role and environment words (`api`, `prod`, `eu`)
 and digits are kept, the rest is replaced, so `pay-api-prod-03.eu.ztv.internal`
-becomes `xzjht-api-prod-03.eu.corp2.example`. Pseudonyms are derived from the
-key, so the same project produces the same pseudonyms on every run.
+becomes `xzjht-api-prod-03.eu.corp2.example`. Generated parts (`xzjht`,
+`user-bmwt`, account numbers) are derived from the key. Numbered ones
+(`company1`, `corp1`) follow the order of first appearance, so pseudonyms are
+stable across runs only if the vault is kept.
 
 Secrets (access keys, tokens, private keys) are redacted and never restored.
 

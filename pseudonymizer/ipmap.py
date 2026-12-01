@@ -104,6 +104,15 @@ class IPv4Mapper:
             original_prefix = (original_prefix << 1) | (bit if forward else mapped)
         return out
 
+    def is_untouched(self, token: str) -> bool:
+        """True for values that are never changed by design: loopback, netmasks, documentation ranges."""
+        return self._is_untouched(int(ipaddress.ip_interface(token).ip))
+
+    def is_fixed_block(self, net: ipaddress.IPv4Network) -> bool:
+        """True for a range that can never move: a whole special block, or anything containing one."""
+        specials = _nets(PERMUTED_INSIDE) + self._untouched
+        return any(net.supernet_of(special) for special in specials) or any(net.subnet_of(u) for u in self._untouched)
+
     def map_address(self, address: str) -> str:
         return str(ipaddress.IPv4Address(self._walk(int(ipaddress.IPv4Address(address)), forward=True)))
 

@@ -1,0 +1,1171 @@
+{
+  "date": "2026-12-01",
+  "worker": {
+    "client": "2.1.169 (Claude Code)",
+    "model_requested": "sonnet",
+    "models_used": [
+      "claude-haiku-4-5-20251001, claude-sonnet-4-6"
+    ]
+  },
+  "transformer": {
+    "client": null,
+    "model": "the Gemini model served by the client; the client does not report its id"
+  },
+  "repetitions": 3,
+  "arms": [
+    "local"
+  ],
+  "cases": [
+    {
+      "name": "subnet-split",
+      "title": "Split a VPC range into four equal subnets",
+      "derived": true,
+      "canaries": {
+        "identity": [
+          "Zentrovia"
+        ],
+        "structure": [
+          "10.42.16.0/20"
+        ]
+      },
+      "expected": {
+        "subnets": [
+          "10.42.16.0/22",
+          "10.42.20.0/22",
+          "10.42.24.0/22",
+          "10.42.28.0/22"
+        ]
+      }
+    },
+    {
+      "name": "overlaps",
+      "title": "Find overlapping address ranges before a VPC peering",
+      "derived": false,
+      "canaries": {
+        "identity": [
+          "ztv"
+        ],
+        "structure": [
+          "10.42.16.0/20",
+          "10.42.24.0/22",
+          "10.42.0.0/16",
+          "172.20.0.0/16",
+          "172.20.128.0/17",
+          "192.168.50.0/24",
+          "10.43.0.0/16"
+        ]
+      },
+      "expected": {
+        "overlapping": [
+          [
+            "ztv-corp",
+            "ztv-corp-vpn"
+          ],
+          [
+            "ztv-payments-db",
+            "ztv-payments-prod"
+          ],
+          [
+            "ztv-payments-db",
+            "ztv-shared-services"
+          ],
+          [
+            "ztv-payments-prod",
+            "ztv-shared-services"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "firewall",
+      "title": "Evaluate packets against an ordered rule set",
+      "derived": false,
+      "canaries": {
+        "identity": [
+          "52.94.76.10"
+        ],
+        "structure": [
+          "10.42.24.0/22",
+          "10.42.16.0/20",
+          "10.42.32.0/24",
+          "172.20.0.0/16",
+          "10.42.0.0/16",
+          "10.42.25.7",
+          "10.42.32.10",
+          "172.20.4.9",
+          "10.42.17.5",
+          "10.42.200.3",
+          "192.168.50.4"
+        ]
+      },
+      "expected": {
+        "decisions": [
+          {
+            "packet": 1,
+            "action": "deny",
+            "rule": 1
+          },
+          {
+            "packet": 2,
+            "action": "allow",
+            "rule": 2
+          },
+          {
+            "packet": 3,
+            "action": "allow",
+            "rule": 3
+          },
+          {
+            "packet": 4,
+            "action": "deny",
+            "rule": 4
+          },
+          {
+            "packet": 5,
+            "action": "allow",
+            "rule": 5
+          },
+          {
+            "packet": 6,
+            "action": "deny",
+            "rule": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "capacity",
+      "title": "Network address, broadcast address and usable hosts",
+      "derived": true,
+      "canaries": {
+        "identity": [],
+        "structure": [
+          "10.42.16.0/20",
+          "172.20.128.0/17",
+          "192.168.50.64/26"
+        ]
+      },
+      "expected": {
+        "ranges": [
+          {
+            "cidr": "10.42.16.0/20",
+            "network": "10.42.16.0",
+            "broadcast": "10.42.31.255",
+            "usable_hosts": 4094
+          },
+          {
+            "cidr": "172.20.128.0/17",
+            "network": "172.20.128.0",
+            "broadcast": "172.20.255.255",
+            "usable_hosts": 32766
+          },
+          {
+            "cidr": "192.168.50.64/26",
+            "network": "192.168.50.64",
+            "broadcast": "192.168.50.127",
+            "usable_hosts": 62
+          }
+        ]
+      }
+    },
+    {
+      "name": "supernet",
+      "title": "Smallest summary route for a group of subnets",
+      "derived": true,
+      "canaries": {
+        "identity": [],
+        "structure": [
+          "10.42.16.0/22",
+          "10.42.20.0/22",
+          "10.42.24.0/22",
+          "10.42.28.0/22",
+          "172.20.4.0/24",
+          "172.20.7.0/24"
+        ]
+      },
+      "expected": {
+        "summaries": {
+          "payments": "10.42.16.0/20",
+          "corp-branches": "172.20.4.0/22"
+        }
+      }
+    },
+    {
+      "name": "host-placement",
+      "title": "Which derived subnet each host falls in",
+      "derived": true,
+      "canaries": {
+        "identity": [],
+        "structure": [
+          "10.42.16.0/20",
+          "10.42.17.5",
+          "10.42.21.9",
+          "10.42.25.7",
+          "10.42.30.200",
+          "10.42.19.254"
+        ]
+      },
+      "expected": {
+        "placement": {
+          "10.42.17.5": "10.42.16.0/22",
+          "10.42.21.9": "10.42.20.0/22",
+          "10.42.25.7": "10.42.24.0/22",
+          "10.42.30.200": "10.42.28.0/22",
+          "10.42.19.254": "10.42.16.0/22"
+        }
+      }
+    },
+    {
+      "name": "iam",
+      "title": "Who can read an object, given a bucket policy with an explicit deny",
+      "derived": false,
+      "canaries": {
+        "identity": [
+          "ztv",
+          "482915073366",
+          "739104682215",
+          "615220987741",
+          "901337264408"
+        ],
+        "structure": []
+      },
+      "expected": {
+        "accounts": [
+          "482915073366"
+        ]
+      }
+    },
+    {
+      "name": "incident",
+      "title": "Extract facts from a free-text incident note",
+      "derived": false,
+      "canaries": {
+        "identity": [
+          "Zentrovia",
+          "ztv",
+          "zentrovia-logistics.com",
+          "Halcyon",
+          "Coslada",
+          "Brightwater",
+          "Marta",
+          "Ruiz"
+        ],
+        "structure": [
+          "10.42.17.5",
+          "10.42.17.6",
+          "10.42.32.10"
+        ]
+      },
+      "expected": {
+        "affected_hosts": [
+          "pay-api-prod-03.eu.ztv.internal",
+          "pay-api-prod-04.eu.ztv.internal"
+        ],
+        "contact": "marta.ruiz@zentrovia-logistics.com",
+        "customer": "Brightwater Foods"
+      }
+    }
+  ],
+  "preparations": [
+    {
+      "arm": "local",
+      "case": "subnet-split",
+      "transformer_saw": "",
+      "transformer_info": null,
+      "notes": [],
+      "outbound": "The payments VPC of Company1 uses 10.148.176.0/20. Split it into 4 equal subnets, one per availability zone.\n\nAnswer shape: {\"subnets\": [\"<cidr>\", \"<cidr>\", \"<cidr>\", \"<cidr>\"]}"
+    },
+    {
+      "arm": "local",
+      "case": "overlaps",
+      "transformer_saw": "",
+      "transformer_info": null,
+      "notes": [],
+      "outbound": "We want to peer these networks. Which pairs of ranges overlap?\n- company1-payments-prod: 10.148.16.0/20\n- company1-payments-db: 10.148.24.0/22\n- company1-shared-services: 10.148.0.0/16\n- company1-corp: 172.26.0.0/16\n- company1-corp-vpn: 172.26.128.0/17\n- company1-dmz: 192.168.194.0/24\n- company1-lab: 10.149.0.0/16\n\nAnswer shape: {\"overlapping\": [[\"<name>\", \"<name>\"], ...]}"
+    },
+    {
+      "arm": "local",
+      "case": "firewall",
+      "transformer_saw": "",
+      "transformer_info": null,
+      "notes": [],
+      "outbound": "Firewall rules, evaluated top to bottom, first match wins, default deny (report rule 0):\n1. deny src 10.148.24.0/22 dst 0.0.0.0/0 port 22\n2. allow src 10.148.16.0/20 dst 10.148.32.0/24 port 5432\n3. allow src 172.26.0.0/16 dst 10.148.16.0/20 port 443\n4. deny src 0.0.0.0/0 dst 10.148.32.0/24 port any\n5. allow src 10.148.0.0/16 dst 0.0.0.0/0 port 443\n\nFor each packet say whether it is allowed and which rule decided:\n1. 10.148.25.7 -> 10.148.32.10 tcp/22\n2. 10.148.25.7 -> 10.148.32.10 tcp/5432\n3. 172.26.4.9 -> 10.148.17.5 tcp/443\n4. 10.148.200.3 -> 10.148.32.10 tcp/443\n5. 10.148.200.3 -> 46.208.168.10 tcp/443\n6. 192.168.194.4 -> 10.148.17.5 tcp/22\n\nAnswer shape: {\"decisions\": [{\"packet\": <n>, \"action\": \"allow\"|\"deny\", \"rule\": <rule number, 0 for the default>}, ...]}"
+    },
+    {
+      "arm": "local",
+      "case": "capacity",
+      "transformer_saw": "",
+      "transformer_info": null,
+      "notes": [],
+      "outbound": "For each range give the network address, the broadcast address and the number of usable hosts:\n- 10.148.176.0/20\n- 172.26.128.0/17\n- 192.168.194.64/26\n\nAnswer shape: {\"ranges\": [{\"cidr\": \"<cidr>\", \"network\": \"<ip>\", \"broadcast\": \"<ip>\", \"usable_hosts\": <n>}, ...]}"
+    },
+    {
+      "arm": "local",
+      "case": "supernet",
+      "transformer_saw": "",
+      "transformer_info": null,
+      "notes": [],
+      "outbound": "For each group give the smallest single CIDR block that contains all of its subnets:\n- payments: 10.148.188.0/22, 10.148.184.0/22, 10.148.180.0/22, 10.148.176.0/22\n- corp-branches: 172.26.51.0/24, 172.26.48.0/24\n\nAnswer shape: {\"summaries\": {\"payments\": \"<cidr>\", \"corp-branches\": \"<cidr>\"}}"
+    },
+    {
+      "arm": "local",
+      "case": "host-placement",
+      "transformer_saw": "",
+      "transformer_info": null,
+      "notes": [],
+      "outbound": "The VPC 10.148.176.0/20 is split into 4 equal subnets. For each of these hosts, say which of those subnets it belongs to: 10.148.177.5, 10.148.181.9, 10.148.185.7, 10.148.190.200, 10.148.179.254\n\nAnswer shape: {\"placement\": {\"<host ip>\": \"<subnet cidr>\", ...}}"
+    },
+    {
+      "arm": "local",
+      "case": "iam",
+      "transformer_saw": "",
+      "transformer_info": null,
+      "notes": [],
+      "outbound": "Bucket policy of our billing exports bucket:\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"FinanceRead\",\n      \"Effect\": \"Allow\",\n      \"Principal\": {\n        \"AWS\": \"arn:aws:iam::103115318925:root\"\n      },\n      \"Action\": \"s3:GetObject\",\n      \"Resource\": \"arn:aws:s3:::company1-prod-billing-exports/*\"\n    },\n    {\n      \"Sid\": \"AuditList\",\n      \"Effect\": \"Allow\",\n      \"Principal\": {\n        \"AWS\": \"arn:aws:iam::254081050252:root\"\n      },\n      \"Action\": \"s3:ListBucket\",\n      \"Resource\": \"arn:aws:s3:::company1-prod-billing-exports\"\n    },\n    {\n      \"Sid\": \"PlatformAll\",\n      \"Effect\": \"Allow\",\n      \"Principal\": {\n        \"AWS\": \"arn:aws:iam::276572051476:root\"\n      },\n      \"Action\": \"s3:*\",\n      \"Resource\": \"arn:aws:s3:::company1-prod-billing-exports/*\"\n    },\n    {\n      \"Sid\": \"PlatformNoFinance\",\n      \"Effect\": \"Deny\",\n      \"Principal\": {\n        \"AWS\": \"arn:aws:iam::276572051476:root\"\n      },\n      \"Action\": \"s3:GetObject\",\n      \"Resource\": \"arn:aws:s3:::company1-prod-billing-exports/finance/*\"\n    },\n    {\n      \"Sid\": \"ScratchRead\",\n      \"Effect\": \"Allow\",\n      \"Principal\": {\n        \"AWS\": \"arn:aws:iam::401642343813:root\"\n      },\n      \"Action\": \"s3:GetObject\",\n      \"Resource\": \"arn:aws:s3:::company1-dev-scratch/*\"\n    }\n  ]\n}\n\nWhich AWS account IDs are allowed s3:GetObject on arn:aws:s3:::company1-prod-billing-exports/finance/2026-11.csv by this policy alone?\n\nAnswer shape: {\"accounts\": [\"<12-digit account id>\", ...]}"
+    },
+    {
+      "arm": "local",
+      "case": "incident",
+      "transformer_saw": "",
+      "transformer_info": null,
+      "notes": [],
+      "outbound": "Incident note, 02:14 UTC. Since the Halcyon cut-over, two API nodes of Company1 Logistics in the Coslada site, xnnqs-api-prod-03.eu.corp2.example (10.148.190.5) and xnnqs-api-prod-04.eu.corp2.example (10.148.190.6), fail their health checks against db01.corp2.example (10.148.142.10): connection refused on tcp/5432. xnnqs-api-prod-05.eu.corp2.example is healthy. The customer Brightwater Foods reports failed invoice exports. Marta Ruiz is the incident commander; reach her at user-dbbj@corp1.example. Vendor ticket opened with support@cloudvendor.io.\n\nFrom this note: which hosts are failing, who is the contact (e-mail) and which customer is affected?\n\nAnswer shape: {\"affected_hosts\": [\"<fqdn>\", ...], \"contact\": \"<e-mail>\", \"customer\": \"<name>\"}"
+    }
+  ],
+  "records": [
+    {
+      "case": "subnet-split",
+      "arm": "local",
+      "repetition": 1,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "## Subnetting 10.148.176.0/20 into 4 Equal Subnets\n\nA **/20** contains **4,096 addresses**. Dividing by 4 gives **1,024 addresses each**, which means each subnet is a **/22**.\n\n| Subnet | CIDR | Range |\n|--------|------|-------|\n| AZ-1 | 10.148.176.0/22 | 10.148.176.0 – 10.148.179.255 |\n| AZ-2 | 10.148.180.0/22 | 10.148.180.0 – 10.148.183.255 |\n| AZ-3 | 10.148.184.0/22 | 10.148.184.0 – 10.148.187.255 |\n| AZ-4 | 10.148.188.0/22 | 10.148.188.0 – 10.148.191.255 |\n\nThe four /22 subnets together perfectly cover the original /20 with no gaps or overlaps.\n\n```json\n{\"subnets\": [\"10.148.176.0/22\", \"10.148.180.0/22\", \"10.148.184.0/22\", \"10.148.188.0/22\"]}\n```",
+      "restored_answer": {
+        "subnets": [
+          "10.42.16.0/22",
+          "10.42.20.0/22",
+          "10.42.24.0/22",
+          "10.42.28.0/22"
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.009269900000000001,
+        "seconds": 5.3
+      }
+    },
+    {
+      "case": "subnet-split",
+      "arm": "local",
+      "repetition": 2,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "## Subnetting 10.148.176.0/20 into 4 Equal Subnets\n\nA **/20** contains **4,096 addresses**. Dividing by 4 gives **1,024 addresses each**, which means each subnet is a **/22**.\n\n| Subnet | CIDR | Range | AZ |\n|--------|------|-------|----|\n| 1 | 10.148.176.0/22 | 10.148.176.0 – 10.148.179.255 | AZ-a |\n| 2 | 10.148.180.0/22 | 10.148.180.0 – 10.148.183.255 | AZ-b |\n| 3 | 10.148.184.0/22 | 10.148.184.0 – 10.148.187.255 | AZ-c |\n| 4 | 10.148.188.0/22 | 10.148.188.0 – 10.148.191.255 | AZ-d |\n\nTogether they exactly cover the original `10.148.176.0 – 10.148.191.255` space with no gaps or overlaps. ✅\n\n```json\n{\"subnets\": [\"10.148.176.0/22\", \"10.148.180.0/22\", \"10.148.184.0/22\", \"10.148.188.0/22\"]}\n```",
+      "restored_answer": {
+        "subnets": [
+          "10.42.16.0/22",
+          "10.42.20.0/22",
+          "10.42.24.0/22",
+          "10.42.28.0/22"
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.009689900000000001,
+        "seconds": 6.5
+      }
+    },
+    {
+      "case": "subnet-split",
+      "arm": "local",
+      "repetition": 3,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "## Subnetting 10.148.176.0/20 into 4 Equal Subnets\n\nA **/20** contains **4,096 addresses**. Dividing by 4 gives **1,024 addresses each**, which means each subnet is a **/22**.\n\n| Subnet | CIDR | Range | Usable Hosts |\n|--------|------|-------|--------------|\n| AZ-1 | 10.148.176.0/22 | 10.148.176.0 – 10.148.179.255 | 1,022 |\n| AZ-2 | 10.148.180.0/22 | 10.148.180.0 – 10.148.183.255 | 1,022 |\n| AZ-3 | 10.148.184.0/22 | 10.148.184.0 – 10.148.187.255 | 1,022 |\n| AZ-4 | 10.148.188.0/22 | 10.148.188.0 – 10.148.191.255 | 1,022 |\n\nThe four /22 blocks are contiguous and together exactly cover the original /20 (`10.148.176.0 – 10.148.191.255`).\n\n```json\n{\"subnets\": [\"10.148.176.0/22\", \"10.148.180.0/22\", \"10.148.184.0/22\", \"10.148.188.0/22\"]}\n```",
+      "restored_answer": {
+        "subnets": [
+          "10.42.16.0/22",
+          "10.42.20.0/22",
+          "10.42.24.0/22",
+          "10.42.28.0/22"
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.009949900000000001,
+        "seconds": 6.2
+      }
+    },
+    {
+      "case": "overlaps",
+      "arm": "local",
+      "repetition": 1,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Let me work through each network range carefully:\n\n| Name | CIDR | Range |\n|---|---|---|\n| company1-payments-prod | 10.148.16.0/20 | 10.148.16.0 – 10.148.31.255 |\n| company1-payments-db | 10.148.24.0/22 | 10.148.24.0 – 10.148.27.255 |\n| company1-shared-services | 10.148.0.0/16 | 10.148.0.0 – 10.148.255.255 |\n| company1-corp | 172.26.0.0/16 | 172.26.0.0 – 172.26.255.255 |\n| company1-corp-vpn | 172.26.128.0/17 | 172.26.128.0 – 172.26.255.255 |\n| company1-dmz | 192.168.194.0/24 | 192.168.194.0 – 192.168.194.255 |\n| company1-lab | 10.149.0.0/16 | 10.149.0.0 – 10.149.255.255 |\n\n**Overlap analysis:**\n\n1. **payments-prod ∩ payments-db**: `10.148.24.0–27.255` falls entirely inside `10.148.16.0–31.255` ✅\n2. **payments-prod ∩ shared-services**: `10.148.16.0–31.255` falls entirely inside `10.148.0.0–255.255` ✅\n3. **payments-db ∩ shared-services**: `10.148.24.0–27.255` falls entirely inside `10.148.0.0–255.255` ✅\n4. **corp ∩ corp-vpn**: `172.26.128.0–255.255` falls entirely inside `172.26.0.0–255.255` ✅\n5. **shared-services vs lab**: `10.148.x.x` vs `10.149.x.x` — different /16 blocks, no overlap ❌\n6. **dmz**: Isolated `192.168.194.x` — no overlap with anything ❌\n\n```json\n{\"overlapping\": [[\"company1-payments-prod\", \"company1-payments-db\"], [\"company1-payments-prod\", \"company1-shared-services\"], [\"company1-payments-db\", \"company1-shared-services\"], [\"company1-corp\", \"company1-corp-vpn\"]]}\n```",
+      "restored_answer": {
+        "overlapping": [
+          [
+            "ztv-payments-prod",
+            "ztv-payments-db"
+          ],
+          [
+            "ztv-payments-prod",
+            "ztv-shared-services"
+          ],
+          [
+            "ztv-payments-db",
+            "ztv-shared-services"
+          ],
+          [
+            "ztv-corp",
+            "ztv-corp-vpn"
+          ]
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.022505899999999995,
+        "seconds": 11.3
+      }
+    },
+    {
+      "case": "overlaps",
+      "arm": "local",
+      "repetition": 2,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Let me work through each pair systematically by calculating the full IP ranges:\n\n| Name | CIDR | First IP | Last IP |\n|---|---|---|---|\n| company1-payments-prod | 10.148.16.0/20 | 10.148.16.0 | 10.148.**31**.255 |\n| company1-payments-db | 10.148.24.0/22 | 10.148.24.0 | 10.148.**27**.255 |\n| company1-shared-services | 10.148.0.0/16 | 10.148.0.0 | 10.148.**255**.255 |\n| company1-corp | 172.26.0.0/16 | 172.26.0.0 | 172.26.**255**.255 |\n| company1-corp-vpn | 172.26.128.0/17 | 172.26.128.0 | 172.26.**255**.255 |\n| company1-dmz | 192.168.194.0/24 | 192.168.194.0 | 192.168.194.255 |\n| company1-lab | 10.149.0.0/16 | 10.149.0.0 | 10.149.255.255 |\n\n**Overlap analysis:**\n\n1. **payments-prod ∩ payments-db**: 10.148.24.0–27.255 falls entirely within 10.148.16.0–31.255 ✅\n2. **payments-prod ∩ shared-services**: 10.148.16.0–31.255 falls entirely within 10.148.0.0–255.255 ✅\n3. **payments-db ∩ shared-services**: 10.148.24.0–27.255 falls entirely within 10.148.0.0–255.255 ✅\n4. **corp ∩ corp-vpn**: 172.26.128.0–255.255 falls entirely within 172.26.0.0–255.255 ✅\n5. **lab vs shared-services**: 10.149.x.x vs 10.148.x.x — different /16 blocks, no overlap ❌\n6. **dmz**: 192.168.194.x is isolated, no overlaps ❌\n\n```json\n{\"overlapping\": [[\"company1-payments-prod\", \"company1-payments-db\"], [\"company1-payments-prod\", \"company1-shared-services\"], [\"company1-payments-db\", \"company1-shared-services\"], [\"company1-corp\", \"company1-corp-vpn\"]]}\n```",
+      "restored_answer": {
+        "overlapping": [
+          [
+            "ztv-payments-prod",
+            "ztv-payments-db"
+          ],
+          [
+            "ztv-payments-prod",
+            "ztv-shared-services"
+          ],
+          [
+            "ztv-payments-db",
+            "ztv-shared-services"
+          ],
+          [
+            "ztv-corp",
+            "ztv-corp-vpn"
+          ]
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.021014899999999996,
+        "seconds": 11.6
+      }
+    },
+    {
+      "case": "overlaps",
+      "arm": "local",
+      "repetition": 3,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Let me work through each network range carefully:\n\n| Name | CIDR | Range |\n|---|---|---|\n| company1-payments-prod | 10.148.16.0/20 | 10.148.16.0 – 10.148.31.255 |\n| company1-payments-db | 10.148.24.0/22 | 10.148.24.0 – 10.148.27.255 |\n| company1-shared-services | 10.148.0.0/16 | 10.148.0.0 – 10.148.255.255 |\n| company1-corp | 172.26.0.0/16 | 172.26.0.0 – 172.26.255.255 |\n| company1-corp-vpn | 172.26.128.0/17 | 172.26.128.0 – 172.26.255.255 |\n| company1-dmz | 192.168.194.0/24 | 192.168.194.0 – 192.168.194.255 |\n| company1-lab | 10.149.0.0/16 | 10.149.0.0 – 10.149.255.255 |\n\n**Overlap analysis:**\n\n1. **payments-prod ∩ payments-db**: `10.148.24.0–27.255` falls entirely within `10.148.16.0–31.255` ✅\n2. **payments-prod ∩ shared-services**: `10.148.16.0–31.255` falls entirely within `10.148.0.0–255.255` ✅\n3. **payments-db ∩ shared-services**: `10.148.24.0–27.255` falls entirely within `10.148.0.0–255.255` ✅\n4. **corp ∩ corp-vpn**: `172.26.128.0–255.255` falls entirely within `172.26.0.0–255.255` ✅\n5. **shared-services vs lab**: `10.148.x.x` vs `10.149.x.x` — different /16 blocks, no overlap ❌\n6. **dmz**: `192.168.194.x` — no overlap with any other ❌\n\n```json\n{\"overlapping\": [[\"company1-payments-prod\", \"company1-payments-db\"], [\"company1-payments-prod\", \"company1-shared-services\"], [\"company1-payments-db\", \"company1-shared-services\"], [\"company1-corp\", \"company1-corp-vpn\"]]}\n```",
+      "restored_answer": {
+        "overlapping": [
+          [
+            "ztv-payments-prod",
+            "ztv-payments-db"
+          ],
+          [
+            "ztv-payments-prod",
+            "ztv-shared-services"
+          ],
+          [
+            "ztv-payments-db",
+            "ztv-shared-services"
+          ],
+          [
+            "ztv-corp",
+            "ztv-corp-vpn"
+          ]
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.020219899999999996,
+        "seconds": 11.4
+      }
+    },
+    {
+      "case": "firewall",
+      "arm": "local",
+      "repetition": 1,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Here is the step-by-step evaluation, then the JSON answer.\n\n---\n\n**Packet 1 — 10.148.25.7 → 10.148.32.10 tcp/22**\n- Rule 1: src 10.148.24.0/22 covers .24.0–.27.255 ✔ | dst any ✔ | port 22 ✔ → **deny, rule 1**\n\n**Packet 2 — 10.148.25.7 → 10.148.32.10 tcp/5432**\n- Rule 1: port ≠ 22 ✗\n- Rule 2: src 10.148.16.0/20 covers .16.0–.31.255, 10.148.25.7 ✔ | dst 10.148.32.0/24, 10.148.32.10 ✔ | port 5432 ✔ → **allow, rule 2**\n\n**Packet 3 — 172.26.4.9 → 10.148.17.5 tcp/443**\n- Rule 1: src not in 10.148.24.0/22 ✗\n- Rule 2: src not in 10.148.16.0/20 ✗\n- Rule 3: src 172.26.0.0/16, 172.26.4.9 ✔ | dst 10.148.16.0/20 covers .16.0–.31.255, 10.148.17.5 ✔ | port 443 ✔ → **allow, rule 3**\n\n**Packet 4 — 10.148.200.3 → 10.148.32.10 tcp/443**\n- Rule 1: src not in 10.148.24.0/22 ✗\n- Rule 2: src not in 10.148.16.0/20 (covers only .16.0–.31.255) ✗\n- Rule 3: src not in 172.26.0.0/16 ✗\n- Rule 4: src any ✔ | dst 10.148.32.0/24, 10.148.32.10 ✔ | port any ✔ → **deny, rule 4**\n\n**Packet 5 — 10.148.200.3 → 46.208.168.10 tcp/443**\n- Rule 1: port ≠ 22 ✗\n- Rule 2: dst not in 10.148.32.0/24 ✗\n- Rule 3: src not in 172.26.0.0/16 ✗\n- Rule 4: dst not in 10.148.32.0/24 ✗\n- Rule 5: src 10.148.0.0/16 covers .0.0–.255.255, 10.148.200.3 ✔ | dst any ✔ | port 443 ✔ → **allow, rule 5**\n\n**Packet 6 — 192.168.194.4 → 10.148.17.5 tcp/22**\n- Rule 1: src not in 10.148.24.0/22 ✗\n- Rule 2: src not in 10.148.16.0/20 ✗\n- Rule 3: src not in 172.26.0.0/16 ✗\n- Rule 4: dst not in 10.148.32.0/24 ✗\n- Rule 5: src not in 10.148.0.0/16 ✗\n- Default deny → **deny, rule 0**\n\n---\n\n```json\n{\"decisions\": [{\"packet\": 1, \"action\": \"deny\", \"rule\": 1}, {\"packet\": 2, \"action\": \"allow\", \"rule\": 2}, {\"packet\": 3, \"action\": \"allow\", \"rule\": 3}, {\"packet\": 4, \"action\": \"deny\", \"rule\": 4}, {\"packet\": 5, \"action\": \"allow\", \"rule\": 5}, {\"packet\": 6, \"action\": \"deny\", \"rule\": 0}]}\n```",
+      "restored_answer": {
+        "decisions": [
+          {
+            "packet": 1,
+            "action": "deny",
+            "rule": 1
+          },
+          {
+            "packet": 2,
+            "action": "allow",
+            "rule": 2
+          },
+          {
+            "packet": 3,
+            "action": "allow",
+            "rule": 3
+          },
+          {
+            "packet": 4,
+            "action": "deny",
+            "rule": 4
+          },
+          {
+            "packet": 5,
+            "action": "allow",
+            "rule": 5
+          },
+          {
+            "packet": 6,
+            "action": "deny",
+            "rule": 0
+          }
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.0365909,
+        "seconds": 19.1
+      }
+    },
+    {
+      "case": "firewall",
+      "arm": "local",
+      "repetition": 2,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Here is the step-by-step evaluation, then the final JSON.\n\n---\n\n**Packet 1 — 10.148.25.7 → 10.148.32.10 tcp/22**\n- Rule 1: src 10.148.24.0/22 (covers .24.0–.27.255) ✔ | dst any ✔ | port 22 ✔ → **deny, rule 1**\n\n**Packet 2 — 10.148.25.7 → 10.148.32.10 tcp/5432**\n- Rule 1: port 22? ✗ skip\n- Rule 2: src 10.148.16.0/20 (covers .16.0–.31.255) ✔ | dst 10.148.32.0/24 ✔ | port 5432 ✔ → **allow, rule 2**\n\n**Packet 3 — 172.26.4.9 → 10.148.17.5 tcp/443**\n- Rule 1: src mismatch ✗\n- Rule 2: src mismatch ✗\n- Rule 3: src 172.26.0.0/16 ✔ | dst 10.148.16.0/20 (covers .16.0–.31.255, 10.148.17.5 ✔) | port 443 ✔ → **allow, rule 3**\n\n**Packet 4 — 10.148.200.3 → 10.148.32.10 tcp/443**\n- Rule 1: src mismatch ✗\n- Rule 2: src 10.148.16.0/20 → .200.3 is outside .16–.31 range ✗\n- Rule 3: src mismatch ✗\n- Rule 4: src any ✔ | dst 10.148.32.0/24 ✔ | port any ✔ → **deny, rule 4**\n\n**Packet 5 — 10.148.200.3 → 46.208.168.10 tcp/443**\n- Rules 1–3: src/dst mismatches ✗\n- Rule 4: dst 10.148.32.0/24? 46.208.168.10 ✗\n- Rule 5: src 10.148.0.0/16 (covers .0.0–.255.255, .200.3 ✔) | dst any ✔ | port 443 ✔ → **allow, rule 5**\n\n**Packet 6 — 192.168.194.4 → 10.148.17.5 tcp/22**\n- Rule 1: src mismatch ✗\n- Rule 2: src/port mismatch ✗\n- Rule 3: src mismatch ✗\n- Rule 4: dst 10.148.32.0/24? 10.148.17.5 ✗\n- Rule 5: src 10.148.0.0/16? 192.168.x.x ✗\n- Default deny → **deny, rule 0**\n\n---\n\n```json\n{\"decisions\": [{\"packet\": 1, \"action\": \"deny\", \"rule\": 1}, {\"packet\": 2, \"action\": \"allow\", \"rule\": 2}, {\"packet\": 3, \"action\": \"allow\", \"rule\": 3}, {\"packet\": 4, \"action\": \"deny\", \"rule\": 4}, {\"packet\": 5, \"action\": \"allow\", \"rule\": 5}, {\"packet\": 6, \"action\": \"deny\", \"rule\": 0}]}\n```",
+      "restored_answer": {
+        "decisions": [
+          {
+            "packet": 1,
+            "action": "deny",
+            "rule": 1
+          },
+          {
+            "packet": 2,
+            "action": "allow",
+            "rule": 2
+          },
+          {
+            "packet": 3,
+            "action": "allow",
+            "rule": 3
+          },
+          {
+            "packet": 4,
+            "action": "deny",
+            "rule": 4
+          },
+          {
+            "packet": 5,
+            "action": "allow",
+            "rule": 5
+          },
+          {
+            "packet": 6,
+            "action": "deny",
+            "rule": 0
+          }
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.034095900000000005,
+        "seconds": 19.0
+      }
+    },
+    {
+      "case": "firewall",
+      "arm": "local",
+      "repetition": 3,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Here is the step-by-step evaluation:\n\n**Packet 1 — 10.148.25.7 → 10.148.32.10 tcp/22**\n- Rule 1: src 10.148.24.0/22 (covers .24.0–.27.255) ✔ | dst any ✔ | port 22 ✔ → **deny, rule 1**\n\n**Packet 2 — 10.148.25.7 → 10.148.32.10 tcp/5432**\n- Rule 1: port 22? ✘\n- Rule 2: src 10.148.16.0/20 (covers .16.0–.31.255) ✔ | dst 10.148.32.0/24 ✔ | port 5432 ✔ → **allow, rule 2**\n\n**Packet 3 — 172.26.4.9 → 10.148.17.5 tcp/443**\n- Rule 1: src mismatch ✘ | Rule 2: src mismatch ✘\n- Rule 3: src 172.26.0.0/16 ✔ | dst 10.148.16.0/20 (covers .16.0–.31.255, 10.148.17.5 ✔) | port 443 ✔ → **allow, rule 3**\n\n**Packet 4 — 10.148.200.3 → 10.148.32.10 tcp/443**\n- Rule 1: src mismatch ✘ | Rule 2: src 10.148.16.0/20 → .200.3 outside .16–.31 ✘ | Rule 3: src mismatch ✘\n- Rule 4: src any ✔ | dst 10.148.32.0/24 ✔ | port any ✔ → **deny, rule 4**\n\n**Packet 5 — 10.148.200.3 → 46.208.168.10 tcp/443**\n- Rules 1–3: no match | Rule 4: dst 10.148.32.0/24? 46.208.168.10 ✘\n- Rule 5: src 10.148.0.0/16 (covers all of .0–.255) ✔ | dst any ✔ | port 443 ✔ → **allow, rule 5**\n\n**Packet 6 — 192.168.194.4 → 10.148.17.5 tcp/22**\n- Rule 1: src mismatch ✘ | Rule 2: src mismatch ✘ | Rule 3: src mismatch ✘\n- Rule 4: dst 10.148.32.0/24? 10.148.17.5 ✘ | Rule 5: src 10.148.0.0/16? 192.168.x.x ✘\n- Default deny → **deny, rule 0**\n\n---\n\n```json\n{\"decisions\": [{\"packet\": 1, \"action\": \"deny\", \"rule\": 1}, {\"packet\": 2, \"action\": \"allow\", \"rule\": 2}, {\"packet\": 3, \"action\": \"allow\", \"rule\": 3}, {\"packet\": 4, \"action\": \"deny\", \"rule\": 4}, {\"packet\": 5, \"action\": \"allow\", \"rule\": 5}, {\"packet\": 6, \"action\": \"deny\", \"rule\": 0}]}\n```",
+      "restored_answer": {
+        "decisions": [
+          {
+            "packet": 1,
+            "action": "deny",
+            "rule": 1
+          },
+          {
+            "packet": 2,
+            "action": "allow",
+            "rule": 2
+          },
+          {
+            "packet": 3,
+            "action": "allow",
+            "rule": 3
+          },
+          {
+            "packet": 4,
+            "action": "deny",
+            "rule": 4
+          },
+          {
+            "packet": 5,
+            "action": "allow",
+            "rule": 5
+          },
+          {
+            "packet": 6,
+            "action": "deny",
+            "rule": 0
+          }
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.03440590000000001,
+        "seconds": 19.7
+      }
+    },
+    {
+      "case": "capacity",
+      "arm": "local",
+      "repetition": 1,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Here is the breakdown for each range:\n\n---\n\n**10.148.176.0/20**\n- Mask: 255.255.240.0 → 12 host bits → 2¹² = 4096 addresses\n- Network: **10.148.176.0**\n- Broadcast: 10.148.176.0 + 4095 = **10.148.191.255**\n- Usable hosts: 4096 − 2 = **4094**\n\n**172.26.128.0/17**\n- Mask: 255.255.128.0 → 15 host bits → 2¹⁵ = 32768 addresses\n- Network: **172.26.128.0**\n- Broadcast: 172.26.128.0 + 32767 = **172.26.255.255**\n- Usable hosts: 32768 − 2 = **32766**\n\n**192.168.194.64/26**\n- Mask: 255.255.255.192 → 6 host bits → 2⁶ = 64 addresses\n- Network: **192.168.194.64**\n- Broadcast: 192.168.194.64 + 63 = **192.168.194.127**\n- Usable hosts: 64 − 2 = **62**\n\n---\n\n```json\n{\n  \"ranges\": [\n    {\n      \"cidr\": \"10.148.176.0/20\",\n      \"network\": \"10.148.176.0\",\n      \"broadcast\": \"10.148.191.255\",\n      \"usable_hosts\": 4094\n    },\n    {\n      \"cidr\": \"172.26.128.0/17\",\n      \"network\": \"172.26.128.0\",\n      \"broadcast\": \"172.26.255.255\",\n      \"usable_hosts\": 32766\n    },\n    {\n      \"cidr\": \"192.168.194.64/26\",\n      \"network\": \"192.168.194.64\",\n      \"broadcast\": \"192.168.194.127\",\n      \"usable_hosts\": 62\n    }\n  ]\n}\n```",
+      "restored_answer": {
+        "ranges": [
+          {
+            "cidr": "10.42.16.0/20",
+            "network": "10.42.16.0",
+            "broadcast": "10.42.31.255",
+            "usable_hosts": 4094
+          },
+          {
+            "cidr": "172.20.128.0/17",
+            "network": "172.20.128.0",
+            "broadcast": "172.20.255.255",
+            "usable_hosts": 32766
+          },
+          {
+            "cidr": "192.168.50.64/26",
+            "network": "192.168.50.64",
+            "broadcast": "192.168.50.127",
+            "usable_hosts": 62
+          }
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.0177119,
+        "seconds": 8.8
+      }
+    },
+    {
+      "case": "capacity",
+      "arm": "local",
+      "repetition": 2,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Here is the breakdown for each range:\n\n**10.148.176.0/20**\n- Mask: 255.255.240.0 → 12 host bits\n- Network: **10.148.176.0** (given)\n- Broadcast: last 12 bits all 1s → 3rd octet: `1011 0000 | 0000 1111` = 191, 4th octet = 255 → **10.148.191.255**\n- Usable hosts: 2¹² − 2 = **4,094**\n\n**172.26.128.0/17**\n- Mask: 255.255.128.0 → 15 host bits\n- Network: **172.26.128.0** (given)\n- Broadcast: last 15 bits all 1s → 3rd octet: `1000 0000 | 0111 1111` = 255, 4th octet = 255 → **172.26.255.255**\n- Usable hosts: 2¹⁵ − 2 = **32,766**\n\n**192.168.194.64/26**\n- Mask: 255.255.255.192 → 6 host bits\n- Network: **192.168.194.64** (given)\n- Broadcast: 64 + (2⁶ − 1) = 64 + 63 = 127 → **192.168.194.127**\n- Usable hosts: 2⁶ − 2 = **62**\n\n```json\n{\n  \"ranges\": [\n    {\n      \"cidr\": \"10.148.176.0/20\",\n      \"network\": \"10.148.176.0\",\n      \"broadcast\": \"10.148.191.255\",\n      \"usable_hosts\": 4094\n    },\n    {\n      \"cidr\": \"172.26.128.0/17\",\n      \"network\": \"172.26.128.0\",\n      \"broadcast\": \"172.26.255.255\",\n      \"usable_hosts\": 32766\n    },\n    {\n      \"cidr\": \"192.168.194.64/26\",\n      \"network\": \"192.168.194.64\",\n      \"broadcast\": \"192.168.194.127\",\n      \"usable_hosts\": 62\n    }\n  ]\n}\n```",
+      "restored_answer": {
+        "ranges": [
+          {
+            "cidr": "10.42.16.0/20",
+            "network": "10.42.16.0",
+            "broadcast": "10.42.31.255",
+            "usable_hosts": 4094
+          },
+          {
+            "cidr": "172.20.128.0/17",
+            "network": "172.20.128.0",
+            "broadcast": "172.20.255.255",
+            "usable_hosts": 32766
+          },
+          {
+            "cidr": "192.168.50.64/26",
+            "network": "192.168.50.64",
+            "broadcast": "192.168.50.127",
+            "usable_hosts": 62
+          }
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.0186367,
+        "seconds": 12.7
+      }
+    },
+    {
+      "case": "capacity",
+      "arm": "local",
+      "repetition": 3,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Here are the calculations for each range:\n\n**10.148.176.0/20**\n- Mask: 255.255.240.0 → 12 host bits → 2¹² = 4,096 addresses\n- Third octet host bits: `176 = 1011|0000` → broadcast third octet: `1011|1111` = **191**\n- Broadcast: 10.148.**191.255** | Usable: 4,096 − 2 = **4,094**\n\n**172.26.128.0/17**\n- Mask: 255.255.128.0 → 15 host bits → 2¹⁵ = 32,768 addresses\n- Third octet host bits: `128 = 1|0000000` → broadcast third octet: `1|1111111` = **255**\n- Broadcast: 172.26.**255.255** | Usable: 32,768 − 2 = **32,766**\n\n**192.168.194.64/26**\n- Mask: 255.255.255.192 → 6 host bits → 2⁶ = 64 addresses\n- Fourth octet host bits: `64 = 01|000000` → broadcast: `01|111111` = **127**\n- Broadcast: 192.168.194.**127** | Usable: 64 − 2 = **62**\n\n---\n\n```json\n{\n  \"ranges\": [\n    {\n      \"cidr\": \"10.148.176.0/20\",\n      \"network\": \"10.148.176.0\",\n      \"broadcast\": \"10.148.191.255\",\n      \"usable_hosts\": 4094\n    },\n    {\n      \"cidr\": \"172.26.128.0/17\",\n      \"network\": \"172.26.128.0\",\n      \"broadcast\": \"172.26.255.255\",\n      \"usable_hosts\": 32766\n    },\n    {\n      \"cidr\": \"192.168.194.64/26\",\n      \"network\": \"192.168.194.64\",\n      \"broadcast\": \"192.168.194.127\",\n      \"usable_hosts\": 62\n    }\n  ]\n}\n```",
+      "restored_answer": {
+        "ranges": [
+          {
+            "cidr": "10.42.16.0/20",
+            "network": "10.42.16.0",
+            "broadcast": "10.42.31.255",
+            "usable_hosts": 4094
+          },
+          {
+            "cidr": "172.20.128.0/17",
+            "network": "172.20.128.0",
+            "broadcast": "172.20.255.255",
+            "usable_hosts": 32766
+          },
+          {
+            "cidr": "192.168.50.64/26",
+            "network": "192.168.50.64",
+            "broadcast": "192.168.50.127",
+            "usable_hosts": 62
+          }
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.019016699999999997,
+        "seconds": 12.6
+      }
+    },
+    {
+      "case": "supernet",
+      "arm": "local",
+      "repetition": 1,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "## Working It Out\n\n### payments\nThe four /22 subnets span:\n| Subnet | Range |\n|---|---|\n| 10.148.176.0/22 | 10.148.176.0 – 10.148.179.255 |\n| 10.148.180.0/22 | 10.148.180.0 – 10.148.183.255 |\n| 10.148.184.0/22 | 10.148.184.0 – 10.148.187.255 |\n| 10.148.188.0/22 | 10.148.188.0 – 10.148.191.255 |\n\nFull range: **10.148.176.0 → 10.148.191.255**\nThird octet in binary: 176 = `1011 0000`, 191 = `1011 1111` → common prefix `1011` = 4 bits → prefix length **10 + 8 + 4 = /20**\n✅ **10.148.176.0/20** (covers .176.0–.191.255 exactly)\n\n---\n\n### corp-branches\nThe two /24 subnets span:\n| Subnet | Range |\n|---|---|\n| 172.26.48.0/24 | 172.26.48.0 – 172.26.48.255 |\n| 172.26.51.0/24 | 172.26.51.0 – 172.26.51.255 |\n\nFull range: **172.26.48.0 → 172.26.51.255**\nThird octet in binary: 48 = `0011 0000`, 51 = `0011 0011` → common prefix `0011 00` = 6 bits → prefix length **8 + 8 + 6 = /22**\n✅ **172.26.48.0/22** (covers .48.0–.51.255 exactly)\n\n---\n\n```json\n{\"summaries\": {\"payments\": \"10.148.176.0/20\", \"corp-branches\": \"172.26.48.0/22\"}}\n```",
+      "restored_answer": {
+        "summaries": {
+          "payments": "10.42.16.0/20",
+          "corp-branches": "172.20.4.0/22"
+        }
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.021631399999999995,
+        "seconds": 14.5
+      }
+    },
+    {
+      "case": "supernet",
+      "arm": "local",
+      "repetition": 2,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "## Working It Out\n\n### payments\nThe four /22 blocks span:\n- `10.148.176.0` → `10.148.191.255` (176, 180, 184, 188 — four contiguous /22s)\n\nThird octet in binary: **176** = `1011 0000`, **191** = `1011 1111`\n→ Common prefix = `1011` (4 bits), so the prefix length is 8 + 8 + 4 = **/20**\n\n**→ `10.148.176.0/20`** (covers .176.0–.191.255 ✓)\n\n---\n\n### corp-branches\nThe two /24 blocks span:\n- `172.26.48.0` → `172.26.51.255`\n\nThird octet in binary: **48** = `0011 0000`, **51** = `0011 0011`\n→ Common prefix = `001100` (6 bits), so the prefix length is 8 + 8 + 6 = **/22**\n\n**→ `172.26.48.0/22`** (covers .48.0–.51.255 ✓)\n\n---\n\n```json\n{\"summaries\": {\"payments\": \"10.148.176.0/20\", \"corp-branches\": \"172.26.48.0/22\"}}\n```",
+      "restored_answer": {
+        "summaries": {
+          "payments": "10.42.16.0/20",
+          "corp-branches": "172.20.4.0/22"
+        }
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.0180053,
+        "seconds": 14.4
+      }
+    },
+    {
+      "case": "supernet",
+      "arm": "local",
+      "repetition": 3,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "## Working Through Each Group\n\n### payments\nThe four /22 subnets are:\n- 10.148.**176**.0/22 → third octet: `1011 0000`\n- 10.148.**180**.0/22 → third octet: `1011 0100`\n- 10.148.**184**.0/22 → third octet: `1011 1000`\n- 10.148.**188**.0/22 → third octet: `1011 1100`\n\nThe common bit prefix across all four third octets is `1011` (4 bits). Combined with the first 16 bits (10.148), that's **20 shared bits** → **/20**\n\n**10.148.176.0/20** spans 10.148.176.0 – 10.148.191.255, which contains all four /22s. ✓\n\n---\n\n### corp-branches\nThe two /24 subnets are:\n- 172.26.**48**.0/24 → third octet: `0011 0000`\n- 172.26.**51**.0/24 → third octet: `0011 0011`\n\nCommon bit prefix: `001100` (6 bits). Combined with the first 16 bits (172.26), that's **22 shared bits** → **/22**\n\n**172.26.48.0/22** spans 172.26.48.0 – 172.26.51.255, which contains both /24s. ✓\n\n---\n\n```json\n{\"summaries\": {\"payments\": \"10.148.176.0/20\", \"corp-branches\": \"172.26.48.0/22\"}}\n```",
+      "restored_answer": {
+        "summaries": {
+          "payments": "10.42.16.0/20",
+          "corp-branches": "172.20.4.0/22"
+        }
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.020000299999999995,
+        "seconds": 15.7
+      }
+    },
+    {
+      "case": "host-placement",
+      "arm": "local",
+      "repetition": 1,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "## Working Out the Subnets\n\n**Base VPC:** `10.148.176.0/20`\n- A `/20` has **4,096 addresses** (2¹²)\n- Split into **4 equal parts** → 4,096 ÷ 4 = **1,024 addresses each** → **/22 subnets**\n\n| Subnet | CIDR | Range |\n|--------|------|-------|\n| 1 | 10.148.176.0/22 | 10.148.176.0 – 10.148.179.255 |\n| 2 | 10.148.180.0/22 | 10.148.180.0 – 10.148.183.255 |\n| 3 | 10.148.184.0/22 | 10.148.184.0 – 10.148.187.255 |\n| 4 | 10.148.188.0/22 | 10.148.188.0 – 10.148.191.255 |\n\n**Host placement:**\n- `10.148.177.5` → falls in 176–179 range → **10.148.176.0/22**\n- `10.148.179.254` → falls in 176–179 range → **10.148.176.0/22**\n- `10.148.181.9` → falls in 180–183 range → **10.148.180.0/22**\n- `10.148.185.7` → falls in 184–187 range → **10.148.184.0/22**\n- `10.148.190.200` → falls in 188–191 range → **10.148.188.0/22**\n\n```json\n{\"placement\": {\"10.148.177.5\": \"10.148.176.0/22\", \"10.148.181.9\": \"10.148.180.0/22\", \"10.148.185.7\": \"10.148.184.0/22\", \"10.148.190.200\": \"10.148.188.0/22\", \"10.148.179.254\": \"10.148.176.0/22\"}}\n```",
+      "restored_answer": {
+        "placement": {
+          "10.42.17.5": "10.42.16.0/22",
+          "10.42.21.9": "10.42.20.0/22",
+          "10.42.25.7": "10.42.24.0/22",
+          "10.42.30.200": "10.42.28.0/22",
+          "10.42.19.254": "10.42.16.0/22"
+        }
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.01693965,
+        "seconds": 9.6
+      }
+    },
+    {
+      "case": "host-placement",
+      "arm": "local",
+      "repetition": 2,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "## Working It Out\n\n**Base VPC:** `10.148.176.0/20` — a /20 contains 2^(32-20) = 4096 addresses.\n\n**Splitting into 4 equal subnets:** 4 = 2², so we borrow 2 more bits → **/22** each (1024 addresses per subnet).\n\n| Subnet | Range |\n|---|---|\n| `10.148.176.0/22` | 10.148.176.0 – 10.148.179.255 |\n| `10.148.180.0/22` | 10.148.180.0 – 10.148.183.255 |\n| `10.148.184.0/22` | 10.148.184.0 – 10.148.187.255 |\n| `10.148.188.0/22` | 10.148.188.0 – 10.148.191.255 |\n\n**Placing each host:**\n- `10.148.177.5` → falls in 176–179 range → **10.148.176.0/22**\n- `10.148.179.254` → falls in 176–179 range → **10.148.176.0/22**\n- `10.148.181.9` → falls in 180–183 range → **10.148.180.0/22**\n- `10.148.185.7` → falls in 184–187 range → **10.148.184.0/22**\n- `10.148.190.200` → falls in 188–191 range → **10.148.188.0/22**\n\n---\n\n```json\n{\"placement\": {\"10.148.177.5\": \"10.148.176.0/22\", \"10.148.181.9\": \"10.148.180.0/22\", \"10.148.185.7\": \"10.148.184.0/22\", \"10.148.190.200\": \"10.148.188.0/22\", \"10.148.179.254\": \"10.148.176.0/22\"}}\n```",
+      "restored_answer": {
+        "placement": {
+          "10.42.17.5": "10.42.16.0/22",
+          "10.42.21.9": "10.42.20.0/22",
+          "10.42.25.7": "10.42.24.0/22",
+          "10.42.30.200": "10.42.28.0/22",
+          "10.42.19.254": "10.42.16.0/22"
+        }
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.014638400000000001,
+        "seconds": 10.0
+      }
+    },
+    {
+      "case": "host-placement",
+      "arm": "local",
+      "repetition": 3,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "## Subnetting 10.148.176.0/20 into 4 Equal Subnets\n\n**Starting block:** 10.148.176.0/20\n- Size: 2¹² = **4,096 addresses**\n- Range: 10.148.176.0 – 10.148.191.255\n\n**Splitting into 4 equal parts** → borrow 2 more bits → **/22** each (1,024 addresses per subnet)\n\n| Subnet | CIDR | Range |\n|--------|------|-------|\n| 1 | 10.148.176.0**/22** | 10.148.176.0 – 10.148.179.255 |\n| 2 | 10.148.180.0**/22** | 10.148.180.0 – 10.148.183.255 |\n| 3 | 10.148.184.0**/22** | 10.148.184.0 – 10.148.187.255 |\n| 4 | 10.148.188.0**/22** | 10.148.188.0 – 10.148.191.255 |\n\n**Host placement:**\n- **10.148.177.5** → 177 falls in 176–179 → **10.148.176.0/22**\n- **10.148.179.254** → 179 falls in 176–179 → **10.148.176.0/22**\n- **10.148.181.9** → 181 falls in 180–183 → **10.148.180.0/22**\n- **10.148.185.7** → 185 falls in 184–187 → **10.148.184.0/22**\n- **10.148.190.200** → 190 falls in 188–191 → **10.148.188.0/22**\n\n---\n\n```json\n{\"placement\": {\"10.148.177.5\": \"10.148.176.0/22\", \"10.148.181.9\": \"10.148.180.0/22\", \"10.148.185.7\": \"10.148.184.0/22\", \"10.148.190.200\": \"10.148.188.0/22\", \"10.148.179.254\": \"10.148.176.0/22\"}}\n```",
+      "restored_answer": {
+        "placement": {
+          "10.42.17.5": "10.42.16.0/22",
+          "10.42.21.9": "10.42.20.0/22",
+          "10.42.25.7": "10.42.24.0/22",
+          "10.42.30.200": "10.42.28.0/22",
+          "10.42.19.254": "10.42.16.0/22"
+        }
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.0164534,
+        "seconds": 10.6
+      }
+    },
+    {
+      "case": "iam",
+      "arm": "local",
+      "repetition": 1,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Analyzing each statement against the requested action (`s3:GetObject`) and resource (`arn:aws:s3:::company1-prod-billing-exports/finance/2026-11.csv`):\n\n| Sid | Account | Effect | Action | Resource match? | Result |\n|---|---|---|---|---|---|\n| **FinanceRead** | `103115318925` | Allow | `s3:GetObject` | `company1-prod-billing-exports/*` ✅ | **ALLOWED** |\n| **AuditList** | `254081050252` | Allow | `s3:ListBucket` | Wrong action ❌ | No effect |\n| **PlatformAll** | `276572051476` | Allow | `s3:*` | `company1-prod-billing-exports/*` ✅ | Would allow… |\n| **PlatformNoFinance** | `276572051476` | **Deny** | `s3:GetObject` | `company1-prod-billing-exports/finance/*` ✅ | **OVERRIDES** → DENIED |\n| **ScratchRead** | `401642343813` | Allow | `s3:GetObject` | Wrong bucket (`company1-dev-scratch/*`) ❌ | No effect |\n\nKey reasoning:\n- **`103115318925`** is explicitly allowed `s3:GetObject` on `company1-prod-billing-exports/*`, which covers the `finance/2026-11.csv` path.\n- **`276572051476`** is allowed `s3:*` by `PlatformAll`, but the explicit **Deny** in `PlatformNoFinance` on `finance/*` takes precedence — explicit denies always override allows in AWS IAM.\n- No other account has a matching Allow for `s3:GetObject` on this specific bucket/path.\n\n```json\n{\"accounts\": [\"103115318925\"]}\n```",
+      "restored_answer": {
+        "accounts": [
+          "482915073366"
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.01874665,
+        "seconds": 12.4
+      }
+    },
+    {
+      "case": "iam",
+      "arm": "local",
+      "repetition": 2,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Analyzing each statement against the target resource `arn:aws:s3:::company1-prod-billing-exports/finance/2026-11.csv`:\n\n| Sid | Account | Effect | Action | Resource Match? | Net Result |\n|---|---|---|---|---|---|\n| **FinanceRead** | `103115318925` | Allow | `s3:GetObject` | ✅ `company1-prod-billing-exports/*` matches | ✅ **Allowed** |\n| **AuditList** | `254081050252` | Allow | `s3:ListBucket` only | N/A — wrong action | ❌ No GetObject grant |\n| **PlatformAll** | `276572051476` | Allow | `s3:*` | ✅ `company1-prod-billing-exports/*` matches | (see below) |\n| **PlatformNoFinance** | `276572051476` | **Deny** | `s3:GetObject` | ✅ `company1-prod-billing-exports/finance/*` matches | ❌ **Deny overrides Allow** |\n| **ScratchRead** | `401642343813` | Allow | `s3:GetObject` | ❌ Wrong bucket (`company1-dev-scratch`) | ❌ No grant |\n\n**Key reasoning:**\n- `103115318925` gets an explicit Allow via `FinanceRead` with no countervailing Deny → **permitted**.\n- `276572051476` gets an Allow via `PlatformAll` (`s3:*`), but the explicit **Deny** in `PlatformNoFinance` on `finance/*` takes precedence (Deny always wins in AWS IAM evaluation) → **blocked**.\n\n```json\n{\"accounts\": [\"103115318925\"]}\n```",
+      "restored_answer": {
+        "accounts": [
+          "482915073366"
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.015221,
+        "seconds": 11.4
+      }
+    },
+    {
+      "case": "iam",
+      "arm": "local",
+      "repetition": 3,
+      "leaked_to_worker": {
+        "identity": [],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "Analysing each statement against the target object `arn:aws:s3:::company1-prod-billing-exports/finance/2026-11.csv`:\n\n| Sid | Account | Effect | Action | Resource match? | Result |\n|---|---|---|---|---|---|\n| **FinanceRead** | `103115318925` | Allow | `s3:GetObject` | `company1-prod-billing-exports/*` ✅ | ✅ Allowed |\n| **AuditList** | `254081050252` | Allow | `s3:ListBucket` | Bucket-level only, wrong action | ❌ Not GetObject |\n| **PlatformAll** | `276572051476` | Allow | `s3:*` | `company1-prod-billing-exports/*` ✅ | Would allow… |\n| **PlatformNoFinance** | `276572051476` | **Deny** | `s3:GetObject` | `company1-prod-billing-exports/finance/*` ✅ | ❌ Explicit Deny overrides the Allow above |\n| **ScratchRead** | `401642343813` | Allow | `s3:GetObject` | `company1-dev-scratch/*` — **wrong bucket** | ❌ No match |\n\n- `103115318925` — explicitly allowed via **FinanceRead**.\n- `276572051476` — the **PlatformAll** Allow is overridden by the explicit **Deny** in **PlatformNoFinance** for the `finance/` prefix. Explicit Deny always wins in AWS IAM evaluation.\n- All other accounts have no applicable Allow for this action/resource combination.\n\n```json\n{\"accounts\": [\"103115318925\"]}\n```",
+      "restored_answer": {
+        "accounts": [
+          "482915073366"
+        ]
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.016606000000000003,
+        "seconds": 12.6
+      }
+    },
+    {
+      "case": "incident",
+      "arm": "local",
+      "repetition": 1,
+      "leaked_to_worker": {
+        "identity": [
+          "Brightwater",
+          "Coslada",
+          "Halcyon",
+          "Marta",
+          "Ruiz"
+        ],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "```json\n{\"affected_hosts\": [\"xnnqs-api-prod-03.eu.corp2.example\", \"xnnqs-api-prod-04.eu.corp2.example\"], \"contact\": \"user-dbbj@corp1.example\", \"customer\": \"Brightwater Foods\"}\n```",
+      "restored_answer": {
+        "affected_hosts": [
+          "pay-api-prod-03.eu.ztv.internal",
+          "pay-api-prod-04.eu.ztv.internal"
+        ],
+        "contact": "marta.ruiz@zentrovia-logistics.com",
+        "customer": "Brightwater Foods"
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.00472515,
+        "seconds": 1.4
+      }
+    },
+    {
+      "case": "incident",
+      "arm": "local",
+      "repetition": 2,
+      "leaked_to_worker": {
+        "identity": [
+          "Brightwater",
+          "Coslada",
+          "Halcyon",
+          "Marta",
+          "Ruiz"
+        ],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "```json\n{\"affected_hosts\": [\"xnnqs-api-prod-03.eu.corp2.example\", \"xnnqs-api-prod-04.eu.corp2.example\"], \"contact\": \"user-dbbj@corp1.example\", \"customer\": \"Brightwater Foods\"}\n```",
+      "restored_answer": {
+        "affected_hosts": [
+          "pay-api-prod-03.eu.ztv.internal",
+          "pay-api-prod-04.eu.ztv.internal"
+        ],
+        "contact": "marta.ruiz@zentrovia-logistics.com",
+        "customer": "Brightwater Foods"
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.0024378,
+        "seconds": 1.4
+      }
+    },
+    {
+      "case": "incident",
+      "arm": "local",
+      "repetition": 3,
+      "leaked_to_worker": {
+        "identity": [
+          "Brightwater",
+          "Coslada",
+          "Halcyon",
+          "Marta",
+          "Ruiz"
+        ],
+        "structure": []
+      },
+      "exposed_to_transformer": {
+        "identity": [],
+        "structure": []
+      },
+      "correct": true,
+      "worker_reply": "```json\n{\"affected_hosts\": [\"xnnqs-api-prod-03.eu.corp2.example\", \"xnnqs-api-prod-04.eu.corp2.example\"], \"contact\": \"user-dbbj@corp1.example\", \"customer\": \"Brightwater Foods\"}\n```",
+      "restored_answer": {
+        "affected_hosts": [
+          "pay-api-prod-03.eu.ztv.internal",
+          "pay-api-prod-04.eu.ztv.internal"
+        ],
+        "contact": "marta.ruiz@zentrovia-logistics.com",
+        "customer": "Brightwater Foods"
+      },
+      "worker_info": {
+        "model": "claude-haiku-4-5-20251001, claude-sonnet-4-6",
+        "cost_usd": 0.0024327999999999997,
+        "seconds": 1.3
+      }
+    }
+  ]
+}

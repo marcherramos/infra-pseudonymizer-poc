@@ -42,6 +42,9 @@ SECRETS = [
 # name = value, where the name says the value is a secret. The name is kept, the value is not.
 SECRET_ASSIGNMENT = (r"(?i)\b(password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token|auth[_-]?token)"
                      r"(\s*[=:]\s*[\"']?)([^\s\"',;]+)")
+# A network written the old way: address, then a dotted netmask.
+DOTTED_NETWORK = (r"(?<![\d.])((?:\d{1,3}\.){3}\d{1,3})\s+(?:mask\s+|netmask\s+)?"
+                  r"(255\.(?:\d{1,3}\.){2}\d{1,3})(?![\d.])")
 # Host name parts that describe a role or an environment and identify nobody.
 GENERIC_LABELS = {
     "prod", "production", "stg", "stage", "staging", "dev", "development", "test", "qa", "uat", "sandbox",
@@ -125,6 +128,7 @@ class Pseudonymizer:
         self.vault = vault or Vault()
         self.ips = IPv4Mapper(project.key)
         self.seen: set[str] = set()  # originals replaced so far: the canaries for the leak check
+        self.warnings: list[str] = []  # things the caller should know before sending the text
 
     # ---- deriving pseudonyms -------------------------------------------------
 
@@ -241,25 +245,55 @@ class Pseudonymizer:
     # sent. What is given up: the layout inside a block is visible; its location
     # is not.
 
-    def _register_blocks(self, text: str) -> None:
-        """Learn which ranges the text talks about, before replacing anything."""
+    def _warn(self, message: str) -> None:
+        if message not in self.warnings:
+            self.warnings.append(message)
+
+    def _ranges_in(self, text: str) -> set:
+        """Ranges the text talks about: CIDR tokens, and an address followed by a dotted netmask."""
         found = set()
         for token in re.findall(IPV4, text):
-            if "/" not in token or (self.ipv4 == "public" and not self._is_public(token)):
+            if "/" in token:
+                found.add(ipaddress.ip_interface(token).network)
+        for address, mask in re.findall(DOTTED_NETWORK, text):
+            try:
+                found.add(ipaddress.ip_network(f"{address}/{mask}", strict=False))
+            except ValueError:
+                continue  # not a contiguous netmask
+        return found
+
+    def _register_blocks(self, text: str) -> None:
+        """Learn which ranges the text talks about, before replacing anything."""
+        blocks = self.vault.kinds.setdefault("block", {})
+        singles = self.vault.kinds.get("single", {})
+        known = [ipaddress.ip_network(original) for original in blocks]
+        for net in sorted(self._ranges_in(text), key=lambda n: n.prefixlen):  # widest first
+            if net.prefixlen in (0, 32) or (self.ipv4 == "public" and not net.network_address.is_global):
                 continue
-            net = ipaddress.ip_interface(token).network
-            if net.prefixlen in (0, 32) or self.ips.map_network(str(net)) == str(net):
-                continue  # a single address, the default route, or a range that is never changed
-            found.add(net)
-        known = [ipaddress.ip_network(original) for original in self.vault.kinds.get("block", {})]
-        for net in sorted(found, key=lambda n: n.prefixlen):  # widest first
-            if any(net.subnet_of(k) for k in known):
+            if str(net) in blocks or any(net.subnet_of(k) for k in known):
+                continue
+            if self.ips.is_fixed_block(net):
+                # A whole private block (10.0.0.0/8 and the like) or a range that is never changed
+                # cannot be relocated. Addresses inside it are still hidden, so it is not a block.
+                if net.is_private:
+                    self._warn(f"{net} is a whole private block and cannot be moved. Addresses inside it are "
+                               "still replaced, but anything a model computes relative to the whole block "
+                               "(its broadcast address, its subnets) will not translate back consistently.")
                 continue
             if any(k.subnet_of(net) for k in known):
                 raise ValueError(
                     f"{net} contains a range that was already sent. Its placeholder is fixed, so the wider "
                     "range cannot be laid out consistently. Send the widest ranges first, or all in one text.")
-            self.vault.put("block", str(net), self.ips.map_network(str(net)))
+            inside = [a for a in singles if ipaddress.ip_address(a) in net]
+            if inside:
+                raise ValueError(
+                    f"{net} contains {inside[0]}, which was already sent on its own and has a placeholder "
+                    "that does not fit the range. Send ranges before the addresses inside them, or together.")
+            mapped = self.ips.map_network(str(net))
+            if mapped == str(net):
+                self._warn(f"{net} could not be moved: its private block leaves it too few positions, and the "
+                           "key happened to keep it where it is. It is sent as it is.")
+            blocks[str(net)] = mapped
             known.append(net)
 
     def _translate(self, token: str, forward: bool) -> str:
@@ -286,7 +320,13 @@ class Pseudonymizer:
         mapped = self._translate(token, forward=True)
         if mapped != token:
             self.seen.update({token, token.split("/")[0]})  # the bare address is a canary as well
+            if not self._in_block(token):
+                self.vault.put("single", token.split("/")[0], mapped.split("/")[0])
         return mapped
+
+    def _in_block(self, token: str) -> bool:
+        address = ipaddress.ip_interface(token).ip
+        return any(address in ipaddress.ip_network(original) for original in self.vault.kinds.get("block", {}))
 
     @staticmethod
     def _is_public(token: str) -> bool:
@@ -332,8 +372,8 @@ class Pseudonymizer:
         return sorted(c for c in canaries if c and c.lower() in lowered and not self._harmless(c))
 
     def _harmless(self, canary: str) -> bool:
-        """An address that maps to itself (documentation range, netmask) is not a leak."""
-        return bool(re.fullmatch(IPV4, canary)) and self.ips.map_token(canary) == canary
+        """An address that is never changed by design (documentation range, netmask) is not a leak."""
+        return bool(re.fullmatch(IPV4, canary)) and self.ips.is_untouched(canary)
 
     def guard(self, text: str) -> str:
         """Fail closed: refuse to hand over text that still contains a known original."""

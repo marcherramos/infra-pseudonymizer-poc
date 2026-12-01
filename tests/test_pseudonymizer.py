@@ -272,6 +272,81 @@ class ConsistencyTests(unittest.TestCase):
         self.assertEqual(pseudo.pseudonymize(text), pseudo.pseudonymize(text))
 
 
+class RangeLimitTests(unittest.TestCase):
+    """Cases found by trying to break the round trip. Each one either works or says so."""
+
+    def test_an_address_sent_before_its_range_is_refused_instead_of_getting_two_stand_ins(self):
+        pseudo = pseudonymizer()
+        pseudo.pseudonymize("host 10.42.17.5 is down")
+        with self.assertRaises(ValueError) as caught:
+            pseudo.pseudonymize("it is in vpc 10.42.16.0/20")
+        self.assertIn("10.42.17.5", str(caught.exception))
+
+    def test_an_address_and_its_range_in_the_same_text_are_consistent(self):
+        pseudo = pseudonymizer()
+        out = pseudo.pseudonymize("host 10.42.17.5 is in vpc 10.42.16.0/20").split()
+        self.assertIn(ipaddress.ip_address(out[1]), ipaddress.ip_network(out[-1]))
+        self.assertEqual(pseudo.restore(str(ipaddress.ip_network(out[-1]).broadcast_address)), "10.42.31.255")
+
+    def test_a_network_written_with_a_dotted_netmask_is_treated_as_a_range(self):
+        pseudo = pseudonymizer()
+        out = pseudo.pseudonymize("ip route 10.42.16.0 255.255.240.0 via 10.42.17.1")
+        tokens = out.split()
+        sent = ipaddress.ip_network(f"{tokens[2]}/{tokens[3]}")  # strict: raises if it is not a network address
+        self.assertEqual(tokens[3], "255.255.240.0")
+        self.assertNotEqual(tokens[2], "10.42.16.0")
+        self.assertIn(ipaddress.ip_address(tokens[5]), sent)
+        self.assertEqual(pseudo.restore(str(sent.broadcast_address)), "10.42.31.255")
+        self.assertEqual(pseudo.restore(out), "ip route 10.42.16.0 255.255.240.0 via 10.42.17.1")
+
+    def test_a_whole_private_block_is_not_moved_and_the_caller_is_warned(self):
+        pseudo = pseudonymizer()
+        out = pseudo.pseudonymize("permit 192.168.0.0/16 and printer 192.168.43.10")
+        self.assertIn("192.168.0.0/16", out)
+        self.assertNotIn("192.168.43.10", out, "addresses inside it are still hidden")
+        self.assertTrue(any("192.168.0.0/16 is a whole private block" in w for w in pseudo.warnings))
+        self.assertEqual(pseudo.restore(out), "permit 192.168.0.0/16 and printer 192.168.43.10")
+
+    def test_a_range_narrower_than_a_private_block_is_still_moved_inside_it(self):
+        pseudo = pseudonymizer()
+        out = pseudo.pseudonymize("permit 10.0.0.0/8 vpc 10.42.16.0/20 host 10.42.17.5").split()
+        self.assertEqual(out[1], "10.0.0.0/8")
+        self.assertNotEqual(out[3], "10.42.16.0/20")
+        self.assertIn(ipaddress.ip_address(out[5]), ipaddress.ip_network(out[3]))
+
+    def test_a_range_the_key_leaves_in_place_is_reported_and_stays_consistent(self):
+        stuck = None
+        for attempt in range(200):  # a /17 in 192.168.0.0/16 has two positions: about half the keys keep it
+            key = bytes([attempt]) * 32
+            pseudo = Pseudonymizer(Project(key=key))
+            out = pseudo.pseudonymize("lan 192.168.0.0/17 host 192.168.3.9")
+            if "192.168.0.0/17" in out:
+                stuck = (pseudo, out)
+                break
+        self.assertIsNotNone(stuck, "expected at least one key that leaves the range in place")
+        pseudo, out = stuck
+        self.assertTrue(any("could not be moved" in w for w in pseudo.warnings))
+        self.assertEqual(pseudo.restore("192.168.127.255"), "192.168.127.255")
+        self.assertEqual(pseudo.restore(out), "lan 192.168.0.0/17 host 192.168.3.9")
+
+    def test_values_that_are_never_changed_do_not_trip_the_guard_but_a_stuck_range_is_not_called_harmless(self):
+        pseudo = pseudonymizer()
+        pseudo.pseudonymize("mask 255.255.240.0 loopback 127.0.0.1 doc 192.0.2.7")
+        self.assertEqual(pseudo.leaks("mask 255.255.240.0 loopback 127.0.0.1 doc 192.0.2.7"), [])
+        self.assertFalse(pseudo._harmless("192.168.0.0/17"))
+        self.assertTrue(pseudo._harmless("255.255.240.0"))
+
+    def test_neighbouring_ranges_need_not_stay_neighbours(self):
+        """Documented limit: only relations by shared prefix are kept, not order or adjacency."""
+        moved = 0
+        for attempt in range(40):
+            pseudo = Pseudonymizer(Project(key=bytes([attempt + 1]) * 32))
+            a, b = (ipaddress.ip_network(t) for t in pseudo.pseudonymize("10.42.16.0/20 10.42.32.0/20").split())
+            self.assertFalse(a.overlaps(b))
+            moved += int(int(b.network_address) - int(a.network_address) != 4096)
+        self.assertGreater(moved, 0)
+
+
 class DetectionEdgeTests(unittest.TestCase):
     def test_a_named_secret_is_redacted_and_its_name_is_kept(self):
         out = pseudonymizer().pseudonymize('db password=Sup3rS3cret! api_key: "abc123xyz" token')
