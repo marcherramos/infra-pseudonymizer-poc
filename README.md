@@ -53,10 +53,12 @@ Why it is the right tool for this job:
 - **The model needs something it can compute on.** A blanked-out address
   cannot be split, compared or matched against a rule. A stand-in with the
   same size and the same nesting can.
-- **What makes it safe is where the secret is.** The originals, the key and
-  the table of names never leave your machine. What leaves is the stand-ins.
-  Whoever sees them, a provider's logs or a breach, has no way back without
-  the key.
+- **What makes it safe is where the secret is.** With the local code alone,
+  the originals, the key and the table of names never leave your machine.
+  What leaves is the stand-ins, and whoever sees them, in a provider's logs
+  or after a breach, cannot reverse them without the key. (The arrangements
+  that bring in a second model do send it part of the real data; that is
+  what the experiment measures.)
 - **It is a recognised safeguard, not an invention.** The GDPR, which deals
   with personal data, names pseudonymisation as a protective measure and
   defines it the same way:
