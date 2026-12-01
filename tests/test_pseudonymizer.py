@@ -356,8 +356,7 @@ class ExperimentTests(unittest.TestCase):
         import subprocess
         import sys
         result = subprocess.run([sys.executable, "-m", "pseudonymizer", "--term", "Acme", "--domain", "acme.corp", "-"],
-                                input="Acme db at 10.1.2.3 in 10.1.0.0/16, api.acme.corp
-", capture_output=True,
+                                input="Acme db at 10.1.2.3 in 10.1.0.0/16, api.acme.corp", capture_output=True,
                                 text=True, encoding="utf-8", timeout=60, cwd=str(Path(__file__).resolve().parent.parent))
         self.assertEqual(result.returncode, 0, result.stderr)
         sent = result.stdout.split("--- what would be sent")[1].split("--- a model splits")[0]
