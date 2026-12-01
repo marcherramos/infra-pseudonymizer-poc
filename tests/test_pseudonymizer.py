@@ -352,6 +352,19 @@ class ExperimentTests(unittest.TestCase):
         self.assertIn("10.42.16.0/21, 10.42.24.0/21", result.stdout)
         self.assertIn("round trip exact", result.stdout)
 
+    def test_the_demo_pseudonymizes_text_from_standard_input(self):
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, "-m", "pseudonymizer", "--term", "Acme", "--domain", "acme.corp", "-"],
+                                input="Acme db at 10.1.2.3 in 10.1.0.0/16, api.acme.corp
+", capture_output=True,
+                                text=True, encoding="utf-8", timeout=60, cwd=str(Path(__file__).resolve().parent.parent))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sent = result.stdout.split("--- what would be sent")[1].split("--- a model splits")[0]
+        self.assertNotIn("acme", sent.lower())
+        self.assertNotIn("10.1.", sent)
+        self.assertIn("api.corp1.example", sent)
+
     def test_first_json_finds_the_object_inside_prose(self):
         self.assertEqual(first_json('Here you go:\n```json\n{"a": [1, 2]}\n```\nDone.'), {"a": [1, 2]})
         self.assertIsNone(first_json("no json here"))

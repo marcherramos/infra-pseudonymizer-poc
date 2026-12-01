@@ -1,7 +1,8 @@
 """See the pseudonymizer work on a sample, or on your own text.
 
     python -m pseudonymizer                       # built-in sample
-    python -m pseudonymizer --term Zentrovia --domain ztv.internal < notes.txt
+    python -m pseudonymizer --term Acme --domain acme.corp notes.txt
+    python -m pseudonymizer --term Acme --domain acme.corp -          # read standard input
 
 Nothing is sent anywhere. A random key is used unless --key-file is given, so
 the pseudonyms differ on every run of this demo.
@@ -27,15 +28,17 @@ SAMPLE_DOMAINS = ["zentrovia-logistics.com", "ztv.internal"]
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Pseudonymize technical text locally and show the round trip.")
+    parser.add_argument("file", nargs="?", help="Text file to pseudonymize, or - for standard input (default: a sample)")
     parser.add_argument("--term", action="append", default=[], help="Organisation or product name to hide (repeatable)")
     parser.add_argument("--domain", action="append", default=[], help="DNS suffix that belongs to the organisation (repeatable)")
     parser.add_argument("--key-file", help="File with the project key (at least 16 bytes); default: a random key")
     args = parser.parse_args()
 
-    custom = bool(args.term or args.domain) or not sys.stdin.isatty()
-    text = sys.stdin.read() if not sys.stdin.isatty() else SAMPLE
-    terms = args.term if custom else SAMPLE_TERMS
-    domains = args.domain if custom else SAMPLE_DOMAINS
+    if args.file is None:
+        text, terms, domains = SAMPLE, SAMPLE_TERMS, SAMPLE_DOMAINS
+    else:
+        text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
+        terms, domains = args.term, args.domain
     key = Path(args.key_file).read_bytes() if args.key_file else secrets.token_bytes(32)
 
     pseudo = Pseudonymizer(Project(key=key, terms=list(terms), internal_domains=list(domains)))

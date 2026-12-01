@@ -72,7 +72,7 @@ Everything here is fictional: the organisation, its network and its people.
 To try it on your own text:
 
 ```bash
-python -m pseudonymizer --term Acme --domain acme.corp < notes.txt
+python -m pseudonymizer --term Acme --domain acme.corp notes.txt
 ```
 
 ## What was measured
@@ -169,7 +169,7 @@ contiguous. More in [docs/design.md](docs/design.md#scope-of-the-proof-of-concep
 ## Check it yourself
 
 ```bash
-python -m unittest discover -s tests -v     # 43 tests, a few seconds, no model, no network
+python -m unittest discover -s tests -v     # 44 tests, a few seconds, no model, no network
 ```
 
 They include: prefix preservation and reversibility on 5,000 random addresses,
