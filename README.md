@@ -29,6 +29,47 @@ longer tell you whether `10.42.16.0/20` overlaps `10.42.24.0/22`.
 | A lookup table translates back only what was in it | Ranges are relocated by a function that can be reversed, so a subnet or a wider summary block the model computed translates back too |
 | One outside party sees everything | Five arrangements were measured for who sees what, including one where the party that sees the real ranges is not told whose they are |
 
+## What "pseudonymizer" means
+
+A **pseudonym** is a stand-in for a real value. To pseudonymize is to replace
+real values with stand-ins and keep, separately, the means to put the
+originals back. Three related words are often used as if they were the same:
+
+| | What it does | Can the original come back? | Can the model still compute on it? |
+|---|---|---|---|
+| **Redaction / masking** | Blanks the value out: `[REDACTED]`, `x.x.x.x` | No | No |
+| **Anonymization** | Changes the data so that nobody, the owner included, can link it back | No, by definition | Sometimes |
+| **Pseudonymization** | Swaps the value for a stand-in; the key to reverse it is kept apart | Yes, by whoever holds the key | Yes, if the stand-in keeps the right properties |
+
+This project does the third, and the name says so on purpose. Calling it an
+anonymizer would promise something it does not do: the mapping is reversible,
+and the shape of the network survives.
+
+Why it is the right tool for this job:
+
+- **The answer has to come back in real terms.** A subnet plan about
+  `10.248.176.0/20` is useless until it reads `10.42.16.0/20` again. Only a
+  reversible replacement allows that.
+- **The model needs something it can compute on.** A blanked-out address
+  cannot be split, compared or matched against a rule. A stand-in with the
+  same size and the same nesting can.
+- **What makes it safe is where the secret is.** The originals, the key and
+  the table of names never leave your machine. What leaves is the stand-ins.
+  Whoever sees them, a provider's logs or a breach, has no way back without
+  the key.
+- **It is a recognised safeguard, not an invention.** The GDPR, which deals
+  with personal data, names pseudonymisation as a protective measure and
+  defines it the same way:
+  data that "can no longer be attributed" to its subject "without the use of
+  additional information", provided that information "is kept separately"
+  (Art. 4(5)). Most infrastructure data is not personal data, but the
+  idea carries over unchanged.
+
+What "safe" does not mean here is listed under
+[What this does not protect against](#what-this-does-not-protect-against):
+it reduces what an outside party learns from the content, it does not make
+the sender anonymous, and it is only as complete as the detection.
+
 ## See it
 
 Nothing is sent anywhere by this command. Python 3.11+, no packages.
