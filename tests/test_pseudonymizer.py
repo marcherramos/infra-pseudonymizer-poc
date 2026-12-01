@@ -220,6 +220,74 @@ class DerivedValueTests(unittest.TestCase):
         self.assertEqual(self.pseudo.restore(sent[1]), "10.42.17.5")
 
 
+class ConsistencyTests(unittest.TestCase):
+    """A sent host and a value the model derives must translate back into the same picture."""
+
+    VPC = "10.42.16.0/20"
+    HOSTS = ["10.42.17.5", "10.42.21.9", "10.42.25.7", "10.42.30.200"]
+
+    def setUp(self):
+        self.pseudo = pseudonymizer()
+        sent = self.pseudo.pseudonymize(f"VPC {self.VPC} hosts {' '.join(self.HOSTS)}").split()
+        self.sent_vpc, self.sent_hosts = ipaddress.ip_network(sent[1]), sent[3:]
+
+    def test_each_host_comes_back_inside_the_subnet_the_model_placed_it_in(self):
+        subnets = list(self.sent_vpc.subnets(new_prefix=22))
+        for host in self.sent_hosts:  # what a correct model would answer, in pseudonymized space
+            subnet = next(n for n in subnets if ipaddress.ip_address(host) in n)
+            real_host, real_subnet = self.pseudo.restore(f"{host} {subnet}").split()
+            self.assertIn(real_host, self.HOSTS)
+            self.assertIn(ipaddress.ip_address(real_host), ipaddress.ip_network(real_subnet))
+            self.assertTrue(ipaddress.ip_network(real_subnet).subnet_of(ipaddress.ip_network(self.VPC)))
+
+    def test_the_address_after_a_sent_host_comes_back_as_the_address_after_it(self):
+        following = str(ipaddress.ip_address(self.sent_hosts[0]) + 1)
+        self.assertEqual(self.pseudo.restore(following), "10.42.17.6")
+
+    def test_hosts_keep_their_order_inside_a_range(self):
+        as_ints = [int(ipaddress.ip_address(h)) for h in self.sent_hosts]
+        self.assertEqual(as_ints, sorted(as_ints))
+
+    def test_the_location_of_the_range_is_still_hidden(self):
+        self.assertNotEqual(str(self.sent_vpc), self.VPC)
+        self.assertEqual(self.sent_vpc.prefixlen, 20)
+        self.assertTrue(self.sent_vpc.is_private)
+
+    def test_two_ranges_keep_their_relation_and_a_summary_of_them_comes_back(self):
+        pseudo = pseudonymizer()
+        a, b = pseudo.pseudonymize("10.42.16.0/22 10.42.20.0/22").split()
+        summary = ipaddress.ip_network(a).supernet()
+        self.assertTrue(ipaddress.ip_network(b).subnet_of(summary))
+        self.assertEqual(pseudo.restore(str(summary)), "10.42.16.0/21")
+
+    def test_a_wider_range_after_a_narrower_one_is_refused_instead_of_laid_out_wrongly(self):
+        pseudo = pseudonymizer()
+        pseudo.pseudonymize("subnet 10.42.24.0/22")
+        with self.assertRaises(ValueError):
+            pseudo.pseudonymize("vpc 10.42.16.0/20")
+
+    def test_the_same_text_can_be_pseudonymized_twice(self):
+        pseudo = pseudonymizer()
+        text = "vpc 10.42.16.0/20 subnet 10.42.24.0/22 host 10.42.25.7"
+        self.assertEqual(pseudo.pseudonymize(text), pseudo.pseudonymize(text))
+
+
+class DetectionEdgeTests(unittest.TestCase):
+    def test_a_named_secret_is_redacted_and_its_name_is_kept(self):
+        out = pseudonymizer().pseudonymize('db password=Sup3rS3cret! api_key: "abc123xyz" token')
+        self.assertNotIn("Sup3rS3cret", out)
+        self.assertNotIn("abc123xyz", out)
+        self.assertIn("password=[REDACTED:secret]", out)
+
+    def test_a_version_number_is_not_taken_for_an_address(self):
+        text = "Upgraded agent to version 2.14.3.1 (was v1.9.0.12)"
+        self.assertEqual(pseudonymizer().pseudonymize(text), text)
+
+    def test_the_default_route_and_wildcard_masks_are_left_alone(self):
+        text = "permit 0.0.0.0/0 wildcard 0.0.3.255 mask 255.255.252.0"
+        self.assertEqual(pseudonymizer().pseudonymize(text), text)
+
+
 class SplitKnowledgeTests(unittest.TestCase):
     """Identity is removed here; private ranges are left for a second party that does not know whose they are."""
 
@@ -317,15 +385,15 @@ class ExperimentTests(unittest.TestCase):
         """Solve each task in pseudonymized space with code, restore, and compare with the ground truth."""
         solved = 0
         for case in case_module.all_cases():
+            if case.name in ("subnet-split", "capacity", "supernet"):
+                continue  # answers wider or finer than what was sent: covered by DerivedValueTests
             pseudo = pseudonymizer()
             pseudo.pseudonymize(task_text(case, case.prompt))
             answer_in_pseudo_space = pseudo.pseudonymize(__import__("json").dumps(case.expected))
-            if case.name in ("subnet-split", "capacity", "supernet"):
-                continue  # derived values are covered by DerivedValueTests
             restored = first_json(pseudo.restore(answer_in_pseudo_space))
             self.assertTrue(case.check(restored), case.name)
             solved += 1
-        self.assertEqual(solved, 4)
+        self.assertEqual(solved, 5)
 
     def test_structure_check_detects_a_mapping_that_breaks_containment(self):
         good = [{"original": "10.42.16.0/20", "placeholder": "10.9.32.0/20"},

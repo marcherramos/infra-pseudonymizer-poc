@@ -279,5 +279,30 @@ def incident() -> Case:
     )
 
 
+def host_placement() -> Case:
+    """Relates hosts that are sent to subnets the model has to derive: both must translate back consistently."""
+    vpc = "10.42.16.0/20"
+    hosts = ["10.42.17.5", "10.42.21.9", "10.42.25.7", "10.42.30.200", "10.42.19.254"]
+    subnets = list(_net(vpc).subnets(new_prefix=22))
+    expected = {h: str(next(n for n in subnets if ipaddress.ip_address(h) in n)) for h in hosts}
+
+    def check(answer: object) -> bool:
+        if not isinstance(answer, dict) or not isinstance(answer.get("placement"), dict):
+            return False
+        return {str(k): _norm_net(v) for k, v in answer["placement"].items()} == expected
+
+    return Case(
+        name="host-placement",
+        title="Which derived subnet each host falls in",
+        prompt=(f"The VPC {vpc} is split into 4 equal subnets. For each of these hosts, say which of those "
+                f"subnets it belongs to: {', '.join(hosts)}"),
+        shape='{"placement": {"<host ip>": "<subnet cidr>", ...}}',
+        expected={"placement": expected},
+        canaries=[vpc, *hosts],
+        check=check,
+        derived=True,
+    )
+
+
 def all_cases() -> list[Case]:
-    return [subnet_split(), overlaps(), firewall(), capacity(), supernet(), iam(), incident()]
+    return [subnet_split(), overlaps(), firewall(), capacity(), supernet(), host_placement(), iam(), incident()]

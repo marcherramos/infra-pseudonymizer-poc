@@ -5,8 +5,9 @@ Two mechanisms, chosen by the kind of value:
 
 * **A keyed function** for IPv4 addresses and networks (`ipmap.IPv4Mapper`).
   The inverse is computed, so a value the model derives can be restored even
-  though it was never sent. Values computed *inside* a range that was sent
-  (subnets, broadcast address) are translated by their offset in that range.
+  though it was never sent. A range that appears in the text is moved as a
+  whole by that function, and addresses inside it keep their offset, so that
+  arithmetic the model does inside the range translates back exactly.
 * **A vault** for names: organisation terms, domains, host labels, e-mail
   users, cloud account ids. The vault is a local JSON file and never leaves
   the machine. Pseudonyms are derived from the key, so they are stable across
@@ -28,7 +29,7 @@ from pathlib import Path
 
 from .ipmap import IPv4Mapper
 
-IPV4 = r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:/(?:3[0-2]|[12]?\d))?(?!\d|\.\d|/\d)"
+IPV4 = r"(?<![\d.vV])(?<!ersion )(?<!ERSION )(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:/(?:3[0-2]|[12]?\d))?(?!\d|\.\d|/\d)"
 EMAIL = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
 AWS_ACCOUNT_IN_ARN = r"(?<=:)\d{12}(?=:)"
 AWS_ACCOUNT_LABELLED = r"(?i)(account(?:[ _-]?id)?s?[\"':=\[ ]{1,5})(\d{12})(?!\d)"
@@ -38,6 +39,9 @@ SECRETS = [
     ("private-key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----"),
     ("bearer-token", r"(?i)(?<=bearer )[A-Za-z0-9._~+/-]{20,}=*"),
 ]
+# name = value, where the name says the value is a secret. The name is kept, the value is not.
+SECRET_ASSIGNMENT = (r"(?i)\b(password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token|auth[_-]?token)"
+                     r"(\s*[=:]\s*[\"']?)([^\s\"',;]+)")
 # Host name parts that describe a role or an environment and identify nobody.
 GENERIC_LABELS = {
     "prod", "production", "stg", "stage", "staging", "dev", "development", "test", "qa", "uat", "sandbox",
@@ -207,12 +211,14 @@ class Pseudonymizer:
     def pseudonymize(self, text: str) -> str:
         for name, pattern in SECRETS:
             text = self._replace(pattern, text, lambda _m, n=name: f"[REDACTED:{n}]", flags=re.S)
+        text = re.sub(SECRET_ASSIGNMENT, self._secret_assignment, text)
         text = self._replace(EMAIL, text, self._email)
         if self.project.internal_domains:
             suffixes = "|".join(re.escape(d) for d in sorted(self.project.internal_domains, key=len, reverse=True))
             text = self._replace(rf"(?i)(?<![\w.-])(?:[a-z0-9-]+\.)*(?:{suffixes})(?![\w-])", text, self._fqdn)
         text = self._replace(AWS_ACCOUNT_IN_ARN, text, self._account)
         text = re.sub(AWS_ACCOUNT_LABELLED, self._labelled_account, text)
+        self._register_blocks(text)
         text = self._replace(IPV4, text, self._ip)
         for term in sorted(self.project.terms, key=len, reverse=True):
             text = self._replace(rf"(?i){re.escape(term)}", text, lambda m: _case_like(m, self._term(m)))
@@ -220,17 +226,66 @@ class Pseudonymizer:
             text = self._replace(rf"(?i){re.escape(term)}", text, lambda m: _case_like(m, self._term(m, "entity")))
         return text
 
+    # ---- addresses -----------------------------------------------------------
+    #
+    # A range that appears in the text becomes a "block". The block as a whole is
+    # moved by the keyed function, so where it sits is hidden and its relation to
+    # every other block is preserved. Inside a block nothing is shuffled: an
+    # address keeps its offset from the start of the block.
+    #
+    # That is a deliberate trade. Shuffling inside the block would hide its inner
+    # layout as well, but then arithmetic done by the model (the second /22 of
+    # this /20, the address after that one, the broadcast address) would not
+    # translate back to the right originals. Keeping offsets makes every such
+    # derived value come back exactly, and consistent with the hosts that were
+    # sent. What is given up: the layout inside a block is visible; its location
+    # is not.
+
+    def _register_blocks(self, text: str) -> None:
+        """Learn which ranges the text talks about, before replacing anything."""
+        found = set()
+        for token in re.findall(IPV4, text):
+            if "/" not in token or (self.ipv4 == "public" and not self._is_public(token)):
+                continue
+            net = ipaddress.ip_interface(token).network
+            if net.prefixlen in (0, 32) or self.ips.map_network(str(net)) == str(net):
+                continue  # a single address, the default route, or a range that is never changed
+            found.add(net)
+        known = [ipaddress.ip_network(original) for original in self.vault.kinds.get("block", {})]
+        for net in sorted(found, key=lambda n: n.prefixlen):  # widest first
+            if any(net.subnet_of(k) for k in known):
+                continue
+            if any(k.subnet_of(net) for k in known):
+                raise ValueError(
+                    f"{net} contains a range that was already sent. Its placeholder is fixed, so the wider "
+                    "range cannot be laid out consistently. Send the widest ranges first, or all in one text.")
+            self.vault.put("block", str(net), self.ips.map_network(str(net)))
+            known.append(net)
+
+    def _translate(self, token: str, forward: bool) -> str:
+        try:
+            interface = ipaddress.ip_interface(token)
+        except ValueError:
+            return token
+        address = int(interface.ip)
+        for original, pseudo in self.vault.kinds.get("block", {}).items():
+            source, target = ipaddress.ip_network(original), ipaddress.ip_network(pseudo)
+            if not forward:
+                source, target = target, source
+            if not int(source.network_address) <= address <= int(source.broadcast_address):
+                continue
+            if "/" in token and interface.network.prefixlen < source.prefixlen:
+                break  # wider than the block it starts in: a summary route, handled by the function
+            moved = ipaddress.IPv4Address(int(target.network_address) + address - int(source.network_address))
+            return f"{moved}/{interface.network.prefixlen}" if "/" in token else str(moved)
+        return self.ips.map_token(token) if forward else self.ips.unmap_token(token)
+
     def _ip(self, token: str) -> str:
-        """Map an address or a range and remember it, so that the answer can be translated back."""
         if self.ipv4 == "public" and not self._is_public(token):
             return token
-        known = self.vault.get("ipv4", token)
-        if known:
-            return known
-        mapped = self.ips.map_token(token)
+        mapped = self._translate(token, forward=True)
         if mapped != token:
-            self.vault.put("ipv4", token, mapped)
-            self.seen.add(token.split("/")[0])  # the bare address is a canary as well
+            self.seen.update({token, token.split("/")[0]})  # the bare address is a canary as well
         return mapped
 
     @staticmethod
@@ -243,39 +298,17 @@ class Pseudonymizer:
     def _restore_ip(self, token: str) -> str:
         """Translate an IPv4 token of the answer back.
 
-        1. A token that was sent is looked up: exact.
-        2. A token that lies inside a range that was sent is something the model
-           computed inside that range (a subnet, the broadcast address, the first
-           host). It is moved by its offset into the original range, which keeps
-           arithmetic and order intact.
-        3. Anything else (a summary route wider than what was sent, an address
-           from elsewhere) goes through the inverse of the keyed function.
+        Inside a block that was sent: by offset, whether the token was sent or was
+        computed by the model. Outside every block (a summary route wider than what
+        was sent, a lone address): through the inverse of the keyed function.
         """
-        table = self.vault.kinds.get("ipv4", {})
-        for original, mapped in table.items():
-            if mapped == token:
-                return original
         if self.ipv4 == "public" and not self._is_public(token):
             return token  # not ours: another party transformed the private ranges
-        try:
-            interface = ipaddress.ip_interface(token)
-        except ValueError:
-            return token
-        is_range = "/" in token and int(interface.ip) & int(interface.network.hostmask) == 0
-        candidate = interface.network if is_range else ipaddress.ip_network(f"{interface.ip}/32")
-        best = None
-        for original, mapped in table.items():
-            if "/" not in original:
-                continue
-            mapped_net = ipaddress.ip_interface(mapped).network
-            if candidate.subnet_of(mapped_net) and (best is None or mapped_net.prefixlen > best[0].prefixlen):
-                best = (mapped_net, ipaddress.ip_interface(original).network)
-        if best is None:
-            return self.ips.unmap_token(token)
-        mapped_net, original_net = best
-        offset = int(interface.ip) - int(mapped_net.network_address)
-        address = ipaddress.IPv4Address(int(original_net.network_address) + offset)
-        return f"{address}/{interface.network.prefixlen}" if "/" in token else str(address)
+        return self._translate(token, forward=False)
+
+    def _secret_assignment(self, match: re.Match) -> str:
+        self.seen.add(match.group(3))
+        return f"{match.group(1)}{match.group(2)}[REDACTED:secret]"
 
     def _labelled_account(self, match: re.Match) -> str:
         self.seen.add(match.group(2))

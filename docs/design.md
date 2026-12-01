@@ -63,18 +63,50 @@ Four adjustments make the output usable as network data:
 | The bits that lead towards a special block are never flipped | Guarantees no public address lands in a private or reserved block, and keeps the mapping a bijection | A public address keeps the leading bits it shares with the nearest special block. In the worst case (addresses in a /8 that contains a special block, such as 172.x or 192.x) the first octet is visible |
 | The last octet is kept | `.1` and `.254` conventions survive; a bare address and the same address with its prefix length map consistently | Host numbering inside a /24 is visible |
 
+### Ranges move as a whole
+
+The function above is applied to **where a range is**, not to what is inside
+it. Every range that appears in the text becomes a block: the block is
+relocated by the keyed function, and an address inside it keeps its offset
+from the start of the block. `10.42.16.0/20` may become `10.248.176.0/20`,
+and then `10.42.17.5` becomes `10.248.177.5`.
+
+This is a trade, and the first version of this code made the other choice.
+
+| | Shuffle inside the range too | Keep offsets inside the range (current) |
+|---|---|---|
+| Location of the range | hidden | hidden |
+| Relations between ranges | preserved | preserved |
+| Layout inside the range (which subnet is first, which host is `.5`) | hidden | **visible** |
+| The second /22 the model computes | comes back as some /22 of the original range, not necessarily the second | comes back as the second |
+| "Host X is in subnet Y", where X was sent and Y was computed | **can come back false** | comes back true |
+| Broadcast address, next address, a range of hosts | wrong or scattered | exact |
+
+The left column is what a prefix-preserving permutation gives on its own. It
+passed the first seven tasks of the experiment, because none of them related a
+host that was sent to a subnet the model derived. An independent read of the
+repository found the inconsistency; the eighth task (`host-placement`) and
+`ConsistencyTests` exist because of it.
+
+Two limits of the block rule:
+
+- All the ranges of one conversation have to be known before the first is
+  sent, or at least the widest first. If a /22 has been sent and the /20
+  around it arrives later, the code refuses instead of laying it out wrongly.
+- An address that is in no range that was sent goes through the function
+  bit by bit, keeping only its last octet.
+
 ### Translating the answer back
 
-The model's answer contains three kinds of address:
+An address or range in the answer is handled by where it falls:
 
-1. **One that was sent.** Looked up: exact.
-2. **One computed inside a range that was sent**: a subnet of it, its
-   broadcast address, its first host. It is moved by its offset into the
-   original range. Arithmetic and order are preserved, which the bit-wise
-   inverse alone would not do for host parts.
-3. **Anything else**, for example a summary route wider than any range that
-   was sent. It goes through the inverse of the keyed function. This is the
-   case a table cannot handle: the value was never in it.
+1. **Inside a block that was sent**, whether it was sent itself or computed
+   by the model: moved back by its offset. A subnet, the broadcast address,
+   the next host, the host that was in the prompt: all the same rule, so they
+   agree with each other.
+2. **Wider than any block** (a summary route), or in no block at all: through
+   the inverse of the keyed function. This is the case a lookup table cannot
+   handle, because the value was never in it.
 
 ### A vault for names
 
@@ -102,7 +134,7 @@ the `hybrid` and `split` arms use the second model for.
 | Project key | Memory in the experiment; a local file in real use | Never |
 | Vault (names) | A local JSON file, excluded from Git | Never |
 | List of known terms and domains | Local configuration | Never: it is an inventory of what is confidential |
-| Address mapping | Not stored for the function; the sent tokens are remembered locally for exact lookups | Never |
+| Address mapping | The function is not stored. The blocks that were sent (original range and placeholder range) are kept in the vault | Never |
 
 One key and one vault per project. A key shared across clients would let
 whoever sees the pseudonyms link them.
@@ -144,3 +176,12 @@ Stated here because a pseudonymizer invites over-trust. Sources are in the
 - Restoration assumes every address in the answer came from the pseudonymized
   space. An address the model brings from its own knowledge (a public DNS
   resolver, say) would be translated as well, wrongly.
+- Every dotted quad is treated as an address, well-known public resolvers such
+  as `8.8.8.8` included. Version numbers are skipped only when they follow
+  `v` or the word "version".
+- **Not detected at all**: IPv6 and MAC addresses, phone numbers, e-mail
+  addresses outside the listed domains, people and any name not on the list
+  of terms. Secrets are detected by five patterns only: AWS access keys,
+  GitHub tokens, PEM private keys, bearer tokens, and assignments whose name
+  says the value is a secret (`password=`, `api_key:`). Anything else that is
+  secret goes out in clear.

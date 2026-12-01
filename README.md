@@ -11,7 +11,7 @@ the answer is translated back, including values the model computed and was
 never sent.
 
 Status: proof of concept. The code is tested and a small experiment was run
-with two real models; it is not a product and nobody has tried to break it
+with two real models. It is not a product and nobody has tried to break it
 ([what was measured](#what-was-measured)).
 
 ## What changes
@@ -25,9 +25,9 @@ longer tell you whether `10.42.16.0/20` overlaps `10.42.24.0/22`.
 | Today | With this |
 |---|---|
 | Send the real ranges, names and account ids | Send stand-ins; the originals and the key stay on your machine |
-| Or redact, and the model cannot do network arithmetic | Stand-ins keep prefix lengths, containment and overlap, so subnetting and rule evaluation still work |
-| A lookup table translates back only what was in it | Addresses are mapped by a keyed function with an inverse, so a subnet or a summary route the model computed translates back too |
-| One party sees everything | Three arrangements were tested for who sees what, including one where no outside party holds both the owner and the layout |
+| Or redact, and the model cannot do network arithmetic | Stand-ins keep sizes, nesting and overlap, so subnetting and rule evaluation still work |
+| A lookup table translates back only what was in it | Ranges are relocated by a function that can be reversed, so a subnet or a wider summary block the model computed translates back too |
+| One outside party sees everything | Five arrangements were measured for who sees what, including one where the party that sees the real ranges is not told whose they are |
 
 ## See it
 
@@ -39,8 +39,8 @@ cd infra-pseudonymizer-poc
 python -m pseudonymizer
 ```
 
-It prints a sample before and after (the stand-ins change on every run,
-because the demo uses a random key):
+It prints a sample before and after. The stand-ins change on every run,
+because the demo uses a random key.
 
 ```text
 --- original (stays on this machine)
@@ -50,17 +50,24 @@ Bucket arn:aws:s3:::ztv-prod-billing-exports, role arn:aws:iam::482915073366:rol
 Contact marta.ruiz@zentrovia-logistics.com. Access key AKIAIOSFODNN7EXAMPLE.
 
 --- what would be sent
-Company1 incident: xkdgd-api-prod-03.eu.corp2.example (10.211.48.5/24) cannot reach db01.corp2.example at 10.211.6.10.
-VPC 10.211.48.0/20, peered with 172.24.0.0/16. NAT gateway 38.48.36.10. Netmask 255.255.240.0.
-Bucket arn:aws:s3:::company2-prod-billing-exports, role arn:aws:iam::185094831629:role/COMPANY2-Deploy.
-Contact user-ddgt@corp1.example. Access key [REDACTED:aws-access-key].
+Company1 incident: xwzdg-api-prod-03.eu.corp2.example (10.248.177.5/24) cannot reach db01.corp2.example at 10.248.158.10.
+VPC 10.248.176.0/20, peered with 172.27.0.0/16. NAT gateway 47.164.110.10. Netmask 255.255.240.0.
+Bucket arn:aws:s3:::company2-prod-billing-exports, role arn:aws:iam::712477490926:role/COMPANY2-Deploy.
+Contact user-fgmt@corp1.example. Access key [REDACTED:aws-access-key].
+
+--- a model splits 10.248.176.0/20 in two and answers
+    10.248.176.0/21, 10.248.184.0/21
+--- translated back, although those two ranges were never sent
+    10.42.16.0/21, 10.42.24.0/21
 ```
 
 What to look for:
 
-- The host `10.211.48.5` is still inside the VPC `10.211.48.0/20`, as
-  `10.42.17.5` was inside `10.42.16.0/20`. The database is still in a
-  different /24 of the same /16.
+- The host `10.248.177.5` is still inside the VPC `10.248.176.0/20`, as
+  `10.42.17.5` was inside `10.42.16.0/20`. The database is still outside the
+  VPC, in the same /16.
+- The two halves the model computed were never sent, and they come back as
+  the two halves of the real VPC, in the same order.
 - Private addresses stayed private, the public NAT address stayed public, and
   the netmask was not touched.
 - `api-prod-03.eu` and `db01` survived, because they say what the machine does
@@ -77,61 +84,74 @@ python -m pseudonymizer --term Acme --domain acme.corp notes.txt
 
 ## What was measured
 
-Seven small tasks (subnetting, overlaps, firewall rules, capacity, summary
-routes, an S3 bucket policy, a free-text incident note), each with a right
-answer computed by code. Each task went to the worker (Claude) five ways, three
-times each. A second model (Gemini) helped in three of them.
+Eight small tasks: subnetting, overlaps, firewall rules, capacity, summary
+routes, placing hosts in derived subnets, an S3 bucket policy and a free-text
+incident note. Each has a right answer computed by code. Each task went to
+the **worker**, the model that does the task (Claude), in five arrangements,
+three times each. A **second model** (Gemini) helped in three of them.
 
-| Arrangement | Correct answers | Worker saw identity | Worker saw real ranges | Second model saw identity | Second model saw real ranges |
+Two kinds of real value were tracked:
+
+- **Identity**: what says whose data it is. Names, domains, account ids,
+  people, public addresses. 16 of them across the tasks.
+- **Real ranges**: private addresses and ranges. They say how the network is
+  laid out, not whose it is. 37 of them.
+
+In the table, the first column is "higher is better". The other four count
+real values that reached each model, so **lower is better**.
+
+| Arrangement | Correct answers | Worker saw: identity | Worker saw: real ranges | Second model saw: identity | Second model saw: real ranges |
 |---|---|---|---|---|---|
-| Real data, no protection | 21/21 | 16/16 | 31/31 | - | - |
-| Code on this machine only | 21/21 | 5/16 | 0/31 | - | - |
-| The second model rewrites everything | 21/21 | 0/16 | 0/31 | 16/16 | 31/31 |
-| **Split knowledge**: code removes the owner, the second model transforms the ranges | 21/21 | 0/16 | 0/31 | 5/16 | 31/31 |
-| **Review**: code transforms everything, the second model only points out names the code missed | 21/21 | 0/16 | 0/31 | 5/16 | 0/31 |
+| Real data, no protection | 24/24 | 16 | 37 | - | - |
+| `local`: code on this machine only | 24/24 | 5 | 0 | - | - |
+| `cloud`: the second model rewrites everything | 24/24 | 0 | 0 | 16 | 37 |
+| `split`: code removes the owner, the second model transforms the ranges | 24/24 | 0 | 0 | 5 | 37 |
+| `hybrid`: code transforms everything, the second model points out names the code missed | 24/24 | 0 | 0 | 5 | 0 |
 
-"Identity" is what says whose data it is: names, domains, account ids, people,
-public addresses. "Real ranges" are private addresses and ranges, which say how
-the network is laid out but not whose it is.
+Every arrangement scored 24 of 24, so these tasks do not separate them on
+usefulness. Read the exposure columns:
 
-What the table says:
-
-- **Usefulness was not lost.** Every arrangement got the same answers as the
-  real data.
-- **Code alone misses what it was not told about.** The 5 identity values that
-  got through are free-text names (a project, a site, a customer, a person)
-  that were deliberately left off the list of known terms.
+- **Code alone misses what it was not told about.** The 5 identity values are
+  free-text names (a project, a site, a customer, a person) deliberately left
+  off the list of known terms.
 - **Letting a second model rewrite everything moves the disclosure, it does
   not remove it.** That model saw all of it.
-- **Split knowledge works at this scale.** The second model transformed the
-  ranges correctly every time (same prefix lengths, same nesting) without
-  being told whose they were, and the worker saw neither the owner nor the
-  layout. The second model still saw the 5 names the local list missed, next
-  to the real ranges.
-- **Review exposes the least.** The second model never saw a real range.
+- **Split knowledge works at this scale, with a caveat.** The second model
+  transformed the ranges correctly every time (same sizes, same nesting)
+  without being given the names the code knew, and the worker saw neither the
+  owner nor the layout. But the second model also saw the 5 names the local
+  list missed, next to the real ranges. The split is as good as that list.
+- **`hybrid` shows the second model no real range.** It still hands it the
+  same 5 names, which with `local` would have gone to the worker instead. A
+  model running locally in that reviewing role would avoid it, and was not
+  tested.
 
-What the table does not say: seven easy tasks written by the author, one call
-to the second model per case, nobody trying to re-identify anything. Full
-tables, a first run with three wrong answers and what was changed after it,
-and the limits of the experiment are in [docs/results.md](docs/results.md).
+What the table does not say: eight easy tasks written by the author, one call
+to the second model per case, nobody trying to re-identify anything. A perfect
+score also hid a real defect for one whole run. That story, the three run
+files and the limits of the experiment are in
+[docs/results.md](docs/results.md).
 
 ## How it works, in short
 
-- **Addresses** go through a keyed, prefix-preserving permutation: two
-  addresses that share their first *k* bits before still share exactly *k*
-  bits after. It is a function with an inverse, not a table. The construction
-  is the one of Crypto-PAn (2002), with adjustments so that private stays
-  private, public stays public, and special values (loopback, netmasks,
-  documentation ranges) are left alone.
+- **A range moves as a whole.** Where it sits is changed by a keyed function
+  that keeps the relations between ranges: two ranges that shared their first
+  *k* bits still share exactly *k* bits. The construction is the one of
+  Crypto-PAn (2002), a prefix-preserving permutation, with adjustments so that
+  private stays private, public stays public, and special values (loopback,
+  netmasks, documentation ranges) are left alone.
+- **Inside a range, addresses keep their offset.** That is what makes the
+  model's arithmetic translate back exactly: the second /22, the broadcast
+  address, the next host. The price is that the layout *inside* a range is
+  visible; its location is not.
 - **Names** (organisation, domains, host labels, users, account ids) get
-  stable pseudonyms from a local vault. Role and environment words in host
-  names are kept.
-- **Secrets** are redacted and never restored.
-- **A guard** refuses to release text that still contains a value it knows is
-  original.
-- **Translating back**: what was sent is looked up; what the model computed
-  inside a range that was sent is moved by its offset; anything else goes
-  through the inverse of the function.
+  stable stand-ins from a local table, the "vault". Role and environment
+  words in host names are kept.
+- **Secrets** that match five patterns are redacted and never restored.
+- **A guard** refuses to release text that still contains a value it has
+  already replaced or was told to hide.
+- **Translating back**: inside a range that was sent, by offset; a block wider
+  than anything sent, through the inverse of the function.
 
 The key and the vault never leave the machine. See [docs/design.md](docs/design.md).
 
@@ -145,48 +165,64 @@ What a search of the literature and of existing tools did not find, and this
 proof of concept puts together: pseudonymization for a model, that preserves
 network structure, with translation back of values the model derives. Nor did
 it find a published design that splits knowledge between two cloud models.
-"Not found" is not "does not exist"; the sources, and what could not be
+"Not found" is not "does not exist". The sources, and what could not be
 confirmed, are in [docs/state-of-the-art.md](docs/state-of-the-art.md).
 
 ## What this does not protect against
 
 - **The shape of a network is a fingerprint.** How many subnets, of which
-  sizes, nested how: all of that survives by design.
+  sizes, nested how: all of that survives by design, and so does the layout
+  inside each range.
+- **One known pair unravels neighbours.** Whoever learns one real address and
+  its stand-in learns where that whole range went.
 - **Context identifies.** Sector, country, size, the story of an incident.
 - **The question itself reveals intent.**
-- **What nobody detected leaves in clear.** A guard only knows what it knows.
-- **The provider knows who its customer is**, whatever the content says.
+- **What nobody detected leaves in clear.** The guard only knows what it has
+  replaced or was told about.
+- **The provider knows who its customer is**, whatever the content says, and
+  two providers could compare notes.
 - It is pseudonymization, not anonymization: reversible by whoever holds the
   key and the vault.
 
 ## Scope
 
-IPv4 only. Text is treated as text: there is no parser for device
-configurations, Terraform or YAML. AWS account ids and ARNs are covered; Azure
-and GCP identifiers are not. Ranges that are not CIDR blocks stop being
-contiguous. More in [docs/design.md](docs/design.md#scope-of-the-proof-of-concept).
+- IPv4 only. Text is treated as text: there is no parser for device
+  configurations, Terraform or YAML.
+- **Not detected**: IPv6 and MAC addresses, phone numbers, e-mail addresses
+  outside the listed domains, people, Azure and GCP identifiers, and any name
+  not given with `--term`.
+- **Secrets** are found by five patterns: AWS access keys, GitHub tokens, PEM
+  private keys, bearer tokens, and assignments whose name says the value is a
+  secret (`password=`, `api_key:`). Any other secret goes out in clear.
+- Every dotted quad is treated as an address, well-known resolvers such as
+  `8.8.8.8` included, and an address the model brings from its own knowledge
+  is translated "back" as well, wrongly.
+- All ranges of a conversation have to be sent widest first, or together.
+- Ranges that are not CIDR blocks are handled address by address.
+
+More in [docs/design.md](docs/design.md#scope-of-the-proof-of-concept).
 
 ## Check it yourself
 
 ```bash
-python -m unittest discover -s tests -v     # 44 tests, a few seconds, no model, no network
+python -m unittest discover -s tests -v     # 54 tests, a few seconds, no model, no network
 ```
 
 They include: prefix preservation and reversibility on 5,000 random addresses,
 containment and overlap between ranges, private and public staying what they
-were, exact round trips of text, restoring of derived subnets, broadcast
-addresses and summary routes, the split arrangement end to end, and the
+were, exact round trips of text, hosts and derived subnets translating back
+consistently, summary routes, the split arrangement end to end, and the
 experiment's own ground truth. The experiment itself needs two model clients;
 see [docs/results.md](docs/results.md#reproducing).
 
 ## Repository
 
 ```text
-pseudonymizer/   ipmap.py (the address function), core.py (names, vault, guard, restore),
+pseudonymizer/   ipmap.py (the keyed function), core.py (ranges, names, vault, guard, restore),
                  table.py (restoring from a table returned by another party), __main__.py (the demo)
 experiment/      cases.py (tasks and ground truth), run.py (the five arrangements), report.py, models.py
 tests/           unit tests; no model is called
-results/         the two run files, as written
+results/         the three run files, as written
 docs/            design, results, state of the art
 ```
 
