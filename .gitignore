@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+# The project key and the vault are the secrets of this technique. Never commit them.
+.pseudo/
+*.vault.json
